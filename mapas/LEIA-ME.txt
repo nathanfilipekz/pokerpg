@@ -1,0 +1,5 @@
+Opcional: imagens próprias para os mapas (substituem os desenhos):
+
+floresta.png, caverna.png, lago.png, usina.png, vulcao.png, mansao.png, gelo.png, montanha.png
+
+Formato deitado (3:2) fica melhor.

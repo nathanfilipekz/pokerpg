@@ -1,0 +1,9 @@
+Coloque aqui as imagens dos Pokémon, com o número da Pokédex como nome:
+
+  1.png  = Bulbasaur
+  4.png  = Charmander
+  25.png = Pikachu
+
+Na pasta "back" ficam as imagens de costas, usadas na batalha (opcional).
+Se faltar alguma imagem, o jogo mostra a bolinha colorida no lugar.
+PNG com fundo transparente fica melhor. Pixel art aparece nítida.

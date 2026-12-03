@@ -1,0 +1,2 @@
+Opcional: enfermeira.png = imagem da atendente que aparece atrás do balcão do Centro Pokémon.
+PNG com fundo transparente.

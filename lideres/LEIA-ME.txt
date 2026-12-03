@@ -1,0 +1,6 @@
+Imagens dos líderes, da Elite 4 e do Campeão (PNG, de preferência fundo transparente):
+
+Ginásios: brock.png, misty.png, surge.png, erika.png, koga.png, sabrina.png, blaine.png, giovanni.png
+Liga: lorelei.png, bruno.png, agatha.png, lance.png, azul.png
+
+Se faltar alguma, o jogo mostra o emblema colorido com o número.

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ajuste de teste - Charmander nível 15</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #12204a; color: #fff; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+  .box { background: #ffffff18; border: 1px solid #ffffff55; border-radius: 18px; padding: 28px; max-width: 460px; text-align: center; }
+  button { font-size: 18px; font-weight: 800; padding: 12px 22px; border-radius: 12px; border: 0; background: #ff6b3d; color: #fff; cursor: pointer; }
+  p { line-height: 1.5; }
+  #msg { margin-top: 16px; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h2>Teste de evolução</h2>
+  <p>Coloca o Charmander do seu save no <b>nível 15</b>, quase no 16. Uma vitória já faz ele evoluir.</p>
+  <p><small>Feche o jogo antes de clicar.</small></p>
+  <button id="go">Ajustar Charmander</button>
+  <div id="msg"></div>
+</div>
+<script>
+const KEY = 'poke-rpg-saves-v2'
+const xpFor = (l) => Math.floor((4 * l ** 3) / 5)
+document.getElementById('go').onclick = () => {
+  const msg = document.getElementById('msg')
+  let list
+  try { list = JSON.parse(localStorage.getItem(KEY) || '[]') } catch { list = [] }
+  if (!Array.isArray(list) || list.length === 0) {
+    msg.textContent = 'Não achei nenhum save. Abra este arquivo no mesmo navegador em que você joga.'
+    return
+  }
+  let count = 0
+  for (const save of list) {
+    for (const mon of [...(save.team || []), ...(save.depot || [])]) {
+      if (mon.speciesId !== 4) continue
+      mon.level = 15
+      mon.xp = xpFor(16) - 5
+      mon.hp = Math.floor((39 * 2 * 15) / 100) + 15 + 10
+      mon.known = Array.from(new Set([...(mon.known || []), 'arranhao', 'brasa', 'mordida']))
+      if (!mon.moves.includes('mordida') && mon.moves.length < 4) mon.moves.push('mordida')
+      count++
+    }
+  }
+  if (count === 0) { msg.textContent = 'Não achei nenhum Charmander nos seus saves.'; return }
+  localStorage.setItem(KEY, JSON.stringify(list))
+  msg.textContent = `Pronto! ${count} Charmander ajustado(s). Abra o JOGAR.html e vença uma batalha.`
+}
+</script>
+</body>
+</html>

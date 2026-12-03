@@ -1,0 +1,36 @@
+# Publica o jogo no GitHub Pages a cada envio (o JOGAR.html já vem pronto do ATUALIZAR.bat)
+name: Publicar jogo
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Montar o site
+        run: |
+          mkdir _site
+          cp JOGAR.html _site/index.html
+          cp -r public/* _site/
+          cp -r sprites _site/sprites
+          for d in batalha centro insignias lideres mapas treinadores icones protagonista; do [ -d "$d" ] && cp -rn "$d" _site/ || true; done
+          for f in fundo.png moeda.png; do [ -f "$f" ] && cp -n "$f" _site/ || true; done
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

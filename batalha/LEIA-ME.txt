@@ -1,0 +1,6 @@
+Fundos de batalha (opcional)
+
+Mapas: batalha/<mapa>.png  (ex.: vulcao.png). Sem ela, usa mapas/<mapa>.png.
+Ginasios: batalha/ginasio-<lider>.png  (brock, misty, surge, erika, koga, sabrina, blaine, giovanni).
+Liga: batalha/liga-<membro>.png (lorelei, bruno, agatha, lance, azul) ou batalha/liga.png para todos.
+Sem imagem propria, ginasio/liga/treinadores usam o mapa do mesmo tipo (Brock = Caverna, Misty = Lago...).

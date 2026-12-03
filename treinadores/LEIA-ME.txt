@@ -1,0 +1,5 @@
+Opcional: imagens próprias para as classes de treinador (substituem os avatares desenhados).
+Nome: <classe>.png para menino e <classe>-f.png para menina.
+
+Classes: inseto, jovem, montanhista, nadadora, cientista, domador, medium, motoqueiro, esquiadora, as
+Exemplo: jovem.png, jovem-f.png, nadadora-f.png

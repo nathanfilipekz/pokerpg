@@ -1,0 +1,6 @@
+Insignias (opcional)
+
+Coloque aqui as imagens das insignias com estes nomes:
+pewter.png (Rocha), cerulean.png (Cascata), vermilion.png (Trovao), celadon.png (Arco-Iris),
+fuchsia.png (Alma), saffron.png (Pantano), cinnabar.png (Vulcao), viridian.png (Terra).
+Sem a imagem, o jogo mostra a joia com estrela.
