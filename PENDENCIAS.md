@@ -2,10 +2,11 @@
 
 Lista do que ainda falta fazer no jogo. A gente vai passando uma por uma.
 
-## 1. Conta e Ranking online
-- Hoje o botão "Vincular conta" diz "em breve" e o Ranking não funciona.
-- Precisa de um servidor pra guardar as contas e as pontuações (a ideia é usar o Supabase).
-- **Depende de você:** dar o sim pra criar o projeto no Supabase.
+## 1. Conta e Ranking online (feito em 03/12)
+- Banco no Supabase da conta do Nathan: organização "Nathan Filipe" (grátis), projeto "pokerpg".
+- Tabelas: cloud_saves (save de cada jogador, só o dono lê/grava) e leaderboard (todos leem, cada um grava a própria linha). RLS ligado.
+- No jogo: Configurações → Conta (criar conta / entrar com e-mail e senha), envio automático do save e Ranking no menu Perfil.
+- Falta: quando publicar o site, colocar o endereço dele em Supabase → Authentication → URL Configuration (Site URL), para o link de confirmação do e-mail voltar pro jogo.
 
 ## 3. Documento do projeto
 - O documento de design ("Jogo de Pokémon por Biomas e Ginásios") está desatualizado.
@@ -21,13 +22,21 @@ Lista do que ainda falta fazer no jogo. A gente vai passando uma por uma.
 - Pode ser apagada.
 
 ## 6. Ideias anotadas
-- Mais itens úteis pra vender (ex.: Repelente, Escape Rope).
 - Retirar a seção Testes quando o jogo estiver pronto pra outras pessoas jogarem.
 
 ## Próximas (pedidas)
 - Fundo próprio do ginásio do Giovanni e do Surge (hoje usam Montanha e Usina).
 
 ## Feito recentemente
+- Mais ~40 habilidades com efeito (Corpo Puro, Autoconfiança, Regenerador, Guarda Mágica, Pixelar, Sem Guarda, Coleta...). Agora são ~85.
+- Megaevoluções: 97 formas Mega com dados e imagens oficiais. Item Pedra Mega (Pokémart, 8 insígnias): megaevolui ao entrar na batalha.
+- App instalável e offline (manifest + service worker): funciona quando o jogo estiver publicado (GitHub Pages).
+- Itens de segurar (Restos, Faixa de Foco, Orbe da Vida, Garra Rápida, Ovo da Sorte), Moeda Amuleto, Isca da Pokédex e Incenso Brilhante.
+- Habilidades: os 1025 têm a habilidade oficial; ~45 delas têm efeito (Intimidação, Levitação, Robustez, Absorver Água, Clorofila...).
+- Clima nos mapas: lagos com chuva, vulcões com sol, gelo com neve, montanhas com tempestade de areia.
+- Creche e ovos (filhotes nascem no Nv 1, 4x mais chance de shiny).
+- Conquistas com prêmio em dinheiro (Perfil → Conquistas).
+- Batalha contra o time de outros jogadores (Perfil → Ranking → Desafiar).
 - Golpes: agora são 113. Golpes que sobem/abaixam Ataque, Defesa e Velocidade (Dança das Espadas, Rosnado, Agilidade...), golpes de vários acertos (Míssil de Agulha, Chute Duplo...), selos ATQ/DEF/VEL +/- na batalha e tela de detalhes do golpe (toque no golpe).
 - Itens de batalha: Ataque X, Defesa X e Velocidade X (Pokémart, 1 insígnia).
 - Prêmios raros: líder de ginásio dá Doce Raro + itens X na primeira vitória; Pokémon selvagem às vezes deixa cair item.
@@ -58,3 +67,13 @@ Lista do que ainda falta fazer no jogo. A gente vai passando uma por uma.
 - Falta: fotos dos líderes, Elite 4 e Campeões de Hoenn a Paldea, na pasta `lideres` (nome em minúsculo, ex.: roxanne.png, tate-liza.png, crasher-wake.png, cynthia.png).
 - Falta: fundos próprios dos mapas novos (hoje reaproveitam os de Kanto).
 - Pokémon da 6ª geração em diante (650+) não têm imagem animada: usam a imagem parada.
+
+## Feito (03/12)
+- Dia e noite: segue o relógio (dia 6h–18h). Pokémon diferentes por período (corujas, fantasmas e sombrios à noite; pássaros, insetos e grama de dia), visual noturno com estrelas, ícone ☀️/🌙 na barra, opção em Config. (Automático / Dia / Noite).
+- Mapa mostra os Pokémon que aparecem agora (silhueta se ainda não viu, verde se já capturou).
+- Pokédex detalhada: atributos, habilidade, onde encontrar, linha evolutiva, megas e golpes por nível.
+- Formas regionais: 55 formas (Alola, Galar, Hisui em Sinnoh, Paldea), aba própria na Pokédex, aves lendárias de Galar, nova Pedra Gelo (Vulpix/Sandshrew de Alola, Darumaka de Galar, Eevee → Glaceon).
+- Música própria para cada região (mais calma à noite).
+- Tutorial no começo do jogo (revisto em Config. › Tutorial).
+- Trocas online por código (tabela `trades` no Supabase com RLS). Kadabra, Machoke, Graveler e Haunter evoluem ao serem trocados.
+- O arquivo _trades_api.tmp pode ser apagado (sobrou de uma cópia).

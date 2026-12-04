@@ -14,6 +14,12 @@ import { EvolutionOverlay } from './components/Evolution'
 import { IconBall, IconBallClash, IconGear, IconMap, IconPerson } from './components/icons'
 import Scene from './components/Scene'
 import { MonSprite } from './components/ui'
+import { baseForm, hatch, MAX_EGGS, WINS_PER_EGG, WINS_TO_HATCH } from './engine/breeding'
+import { DaycareScreen } from './components/Daycare'
+import { AchievementsScreen } from './components/Achievements'
+import { abilityOf } from './data/abilities'
+import { RankingScreen, syncNow } from './components/Online'
+import { getSession } from './engine/online'
 import { ALL_GYMS, ITEMS, REGIONS, zoneArt, type Gym, type ItemId, type LeagueMember } from './data/world'
 import { applyLevelEvolutions, createMon, displayName, healFull, type Mon } from './engine/pokemon'
 import { POKEDEX } from './data/pokedex'
@@ -22,6 +28,9 @@ import type { Trainer } from './engine/trainers'
 import { addUnique, GameProvider, loadSaves, newSave, PROTAGONIST, currentRegion, isChampion, trainerLevel, useGame, withMissionEvents, type SaveData } from './state/game'
 import type { MissionEvent } from './engine/missions'
 import { MissionsScreen } from './components/Missions'
+import { DAYTIME_INFO, useDayTime } from './engine/daytime'
+import { TradesScreen } from './components/Trades'
+import { Tutorial } from './components/Tutorial'
 import { RocketScreen, type RocketFight } from './components/Rocket'
 
 type Screen = 'menu' | 'new' | 'game'
@@ -31,6 +40,7 @@ export default function App() {
   const [current, setCurrent] = useState<SaveData | null>(null)
   const [screen, setScreen] = useState<Screen>('menu')
   const settings = useSettings()
+  useDayTime() // liga o visual de noite (classe "night" no body)
 
   // Som: libera no primeiro toque, clique dos botões e volume
   useEffect(() => {
@@ -91,7 +101,7 @@ export default function App() {
   )
 }
 
-type View = 'mapas' | 'ginasios' | 'treinadores' | 'liga' | 'meus' | 'time' | 'pokedex' | 'centro' | 'mart' | 'mochila' | 'perfil' | 'stats' | 'missoes' | 'rocket' | 'config'
+type View = 'mapas' | 'ginasios' | 'treinadores' | 'liga' | 'meus' | 'time' | 'pokedex' | 'centro' | 'mart' | 'mochila' | 'perfil' | 'stats' | 'missoes' | 'rocket' | 'config' | 'ranking' | 'creche' | 'conquistas' | 'trocas'
 
 type ActiveBattle =
   | { kind: 'wild'; enemy: Mon; zone: string | null }
@@ -125,6 +135,8 @@ const MENUS: Record<MenuId, { title: string; items: { view: View; icon: ReactNod
       { view: 'meus', icon: <img src="icones/pc.png" alt="" width={34} height={34} style={{ objectFit: 'contain' }} />, label: 'PC' },
       { view: 'time', icon: null, label: 'Meu Time Pokémon' },
       { view: 'pokedex', icon: <img src="icones/pokedex.png" alt="" width={34} height={34} style={{ objectFit: 'contain' }} />, label: 'Pokédex' },
+      { view: 'creche', icon: '🥚', label: 'Creche' },
+      { view: 'trocas', icon: '🔄', label: 'Trocas' },
       { view: 'centro', icon: <img src="icones/centro.png" alt="" width={34} height={34} style={{ objectFit: 'contain' }} />, label: 'Centro Pokémon' },
     ],
   },
@@ -136,6 +148,8 @@ const MENUS: Record<MenuId, { title: string; items: { view: View; icon: ReactNod
       { view: 'missoes', icon: <img src="icones/missoes.png" alt="" width={34} height={34} style={{ objectFit: 'contain' }} />, label: 'Missões do dia' },
       { view: 'perfil', icon: null, label: 'Meu Perfil' },
       { view: 'stats', icon: '📊', label: 'Estatísticas' },
+      { view: 'ranking', icon: '🏆', label: 'Ranking' },
+      { view: 'conquistas', icon: '🎖️', label: 'Conquistas' },
     ],
   },
 }
@@ -147,9 +161,16 @@ function GameShell({ onExit }: { onExit: () => void }) {
   const [battle, setBattle] = useState<ActiveBattle | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [zoneId, setZoneId] = useState<string | null>(null)
+  const daytime = useDayTime()
   useEffect(() => {
-    playMusic(battle ? 'batalha' : 'cidade')
-  }, [battle])
+    playMusic(battle ? 'batalha' : currentRegion(save).id === 'kanto' ? 'cidade' : currentRegion(save).id, !battle && daytime === 'noite')
+  }, [battle, save.region, daytime])
+  // Conta online: envia o save e o ranking sozinho, 10 s depois da última mudança
+  useEffect(() => {
+    if (!getSession() || battle) return
+    const t = window.setTimeout(() => { syncNow(save).catch(() => {}) }, 10_000)
+    return () => window.clearTimeout(t)
+  }, [save, battle])
 
   function go(v: View) {
     if (v === 'mapas' && view === 'mapas') setZoneId(null)
@@ -185,13 +206,22 @@ function GameShell({ onExit }: { onExit: () => void }) {
           notes.push(`${displayName(mon)} foi guardado no PC (time cheio).`)
         }
       }
+      const coin = (next.bag.moedaamuleto ?? 0) > 0 ? 2 : 1 // Moeda Amuleto dobra o dinheiro
       if (r.outcome === 'win') {
         stats.wins += 1
         if (b.kind === 'wild') {
-          const prize = b.enemy.level * 12
+          const prize = b.enemy.level * 12 * coin
           xp += b.enemy.level * 4
           next.money += prize
           notes.push(`Você ganhou ₽ ${prize}.`)
+          // Coleta: Pokémon com essa habilidade às vezes acham um item
+          for (const m of next.team) {
+            if (m.hp > 0 && abilityOf(m.speciesId) === 'pickup' && Math.random() < 0.1) {
+              const found = (['pocao', 'superpocao', 'pokebola', 'grandebola', 'reviver', 'docerara'] as ItemId[])[Math.floor(Math.random() * 6)]
+              next.bag = { ...next.bag, [found]: (next.bag[found] ?? 0) + 1 }
+              notes.push(`🔎 ${POKEDEX[m.speciesId].name} achou 1 ${ITEMS[found].name} (Coleta)!`)
+            }
+          }
           // Às vezes o Pokémon selvagem deixa cair um item
           const roll = Math.random()
           const drop: ItemId | null = roll < 0.02 ? 'docerara' : roll < 0.08 ? (['pocao', 'superpocao', 'pokebola', 'grandebola', 'ataquex'] as ItemId[])[Math.floor(Math.random() * 5)] : null
@@ -202,8 +232,8 @@ function GameShell({ onExit }: { onExit: () => void }) {
         } else if (b.kind === 'trainer') {
           stats.trainersBeaten += 1
           xp += b.trainer.team.reduce((t, m) => t + m.level, 0) * 6
-          next.money += b.trainer.reward
-          notes.push(`${b.trainer.title} foi derrotad${b.trainer.female ? "a" : "o"}! +₽ ${b.trainer.reward.toLocaleString('pt-BR')}.`)
+          next.money += b.trainer.reward * coin
+          notes.push(`${b.trainer.title} foi derrotad${b.trainer.female ? "a" : "o"}! +₽ ${(b.trainer.reward * coin).toLocaleString('pt-BR')}.`)
           // História da Equipe Rocket: avança o capítulo
           if (b.rocket) {
             const c = b.rocket.chapter
@@ -252,7 +282,7 @@ function GameShell({ onExit }: { onExit: () => void }) {
           }
         } else {
           const first = !next.badges.includes(b.gym.id)
-          const prize = first ? b.gym.reward : Math.floor(b.gym.reward / 2)
+          const prize = (first ? b.gym.reward : Math.floor(b.gym.reward / 2)) * coin
           next.money += prize
           xp += first ? 300 * (ALL_GYMS.indexOf(b.gym) + 1) : 100
           if (first) {
@@ -286,6 +316,31 @@ function GameShell({ onExit }: { onExit: () => void }) {
       if (r.outcome === 'win' && b.kind === 'wild') events.push({ kind: 'wild' })
       if (r.outcome === 'win' && b.kind === 'trainer') events.push({ kind: 'trainer' })
       next = withMissionEvents(next, events, notes)
+      // Creche: cada vitória conta para novos ovos e para chocar os que já existem
+      if (r.outcome === 'win' || r.outcome === 'caught') {
+        if (next.daycare && (next.eggs?.length ?? 0) < MAX_EGGS) {
+          const wins = (next.daycareWins ?? 0) + 1
+          if (wins >= WINS_PER_EGG) {
+            next.eggs = [...(next.eggs ?? []), { id: `${Date.now()}`, speciesId: baseForm(next.daycare.speciesId), left: WINS_TO_HATCH }]
+            next.daycareWins = 0
+            notes.push('🥚 Apareceu um ovo na creche!')
+          } else next.daycareWins = wins
+        }
+        if (next.eggs?.length) {
+          const still: { id: string; speciesId: number; left: number }[] = []
+          for (const e of next.eggs) {
+            if (e.left > 1) { still.push({ ...e, left: e.left - 1 }); continue }
+            const baby = hatch(e.speciesId)
+            next.hatched = (next.hatched ?? 0) + 1
+            if (next.team.length < 6) next.team = [...next.team, baby]
+            else next.depot = [...next.depot, baby]
+            next.seen = addUnique(next.seen, baby.speciesId)
+            next.caught = addUnique(next.caught, baby.speciesId)
+            notes.push(`🐣 O ovo chocou: ${baby.shiny ? '✨ um ' : 'um '}${POKEDEX[baby.speciesId].name}${baby.shiny ? ' SHINY' : ''}! ${next.team.includes(baby) ? 'Ele entrou no time.' : 'Ele foi para o PC.'}`)
+          }
+          next.eggs = still
+        }
+      }
       if (xp > 0) {
         const before = trainerLevel(next.trainerXp)
         next.trainerXp += xp
@@ -346,11 +401,12 @@ function GameShell({ onExit }: { onExit: () => void }) {
   }
 
   const activeMenu: MenuId | null =
-    view === 'ginasios' || view === 'treinadores' || view === 'liga' || view === 'rocket' ? 'batalhas' : ['meus', 'time', 'pokedex', 'centro'].includes(view) ? 'pokemons' : ['mart', 'mochila', 'perfil', 'stats', 'missoes'].includes(view) ? 'treinador' : null
+    view === 'ginasios' || view === 'treinadores' || view === 'liga' || view === 'rocket' ? 'batalhas' : ['meus', 'time', 'pokedex', 'centro', 'creche', 'trocas'].includes(view) ? 'pokemons' : ['mart', 'mochila', 'perfil', 'stats', 'missoes', 'ranking', 'conquistas'].includes(view) ? 'treinador' : null
 
   return (
     <div className="app">
       <EvolutionOverlay />
+      {(save.tutorialDone === false || (save.tutorialDone === undefined && save.caught.length <= 3 && save.badges.length === 0)) && <Tutorial onDone={() => update((s) => ({ ...s, tutorialDone: true }))} />}
       <header className="topbar">
         <button className={view === 'mapas' ? 'on' : ''} onClick={() => go('mapas')}>
           <span className="icon"><IconMap /></span>
@@ -391,6 +447,7 @@ function GameShell({ onExit }: { onExit: () => void }) {
         <span className="status-team">
           {save.team.map((m) => <MonSprite key={m.uid} speciesId={m.speciesId} shiny={m.shiny} size={30} />)}
         </span>
+        <span className="status-time" title={DAYTIME_INFO[daytime].hint}>{DAYTIME_INFO[daytime].icon}</span>
         <span className="status-money">₽ {save.money.toLocaleString('pt-BR')}</span>
       </div>
       {toast && (
@@ -423,6 +480,10 @@ function GameShell({ onExit }: { onExit: () => void }) {
         {view === 'mochila' && <BagScreen />}
         {view === 'perfil' && <ProfileScreen onExit={onExit} />}
         {view === 'stats' && <StatsScreen />}
+        {view === 'ranking' && <RankingScreen onChallenge={(trainer) => startBattle({ kind: 'trainer', trainer })} />}
+        {view === 'creche' && <DaycareScreen />}
+        {view === 'conquistas' && <AchievementsScreen />}
+        {view === 'trocas' && <TradesScreen />}
         {view === 'missoes' && <MissionsScreen />}
         {view === 'config' && <ConfigScreen onExit={onExit} />}
       </main>

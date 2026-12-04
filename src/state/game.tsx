@@ -42,7 +42,15 @@ export type SaveData = {
   gender?: Gender // personagem do jogador: menino ou menina
   region?: RegionId // região em que o jogador está (Kanto, Johto...)
   champions?: RegionId[] // regiões além de Kanto em que já virou Campeão
-  startersTaken?: RegionId[] // regiões em que já escolheu o Pokémon inicial extra
+  startersTaken?: RegionId[]
+  lure?: number // explorações restantes da Isca da Pokédex
+  daycare?: Mon // Pokémon deixado na creche
+  hatched?: number // ovos chocados
+  achievements?: string[] // conquistas com prêmio já resgatado
+  daycareWins?: number // vitórias desde o último ovo
+  eggs?: { id: string; speciesId: number; left: number }[] // ovos esperando chocar (left = vitórias que faltam)
+  tutorialDone?: boolean // já viu o tutorial do começo
+  shinyBoost?: number // explorações restantes do Incenso Brilhante // regiões em que já escolheu o Pokémon inicial extra
   startedAt: number
   updatedAt: number
 }

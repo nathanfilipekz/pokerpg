@@ -1,13 +1,15 @@
 import { sfx } from '../engine/audio'
 import { useState } from 'react'
-import { ALL_SPECIES, POKEDEX, type StoneId } from '../data/pokedex'
+import { ALL_SPECIES, FORM_SPECIES, MEGA_OF, POKEDEX, dexNumber, type StoneId } from '../data/pokedex'
 import { MOVES } from '../data/moves'
+import { abilityDesc, abilityName, abilityOf } from '../data/abilities'
 import { TYPE_INFO } from '../data/types'
-import { ITEMS } from '../data/world'
+import { ITEMS, type ItemId } from '../data/world'
 import { displayName, evolveWithStone, healFull, knownMoves, statsOf, type Mon } from '../engine/pokemon'
 import { addUnique, shinySpecies, useGame } from '../state/game'
-import { HpBar, MonRow, MonSprite, MoveDetails, StatusPill, TypeBadge, TypeIcon, XpBar, Ribbon } from './ui'
+import { ItemIcon, HpBar, MonRow, MonSprite, MoveDetails, StatusPill, TypeBadge, TypeIcon, XpBar, Ribbon } from './ui'
 import { CenterArt } from './CenterArt'
+import { DexDetail } from './DexDetail'
 
 function MonDetail({ mon }: { mon: Mon }) {
   const st = statsOf(mon)
@@ -19,6 +21,11 @@ function MonDetail({ mon }: { mon: Mon }) {
         <span>Defesa <b>{st.def}</b></span>
         <span>Velocidade <b>{st.spd}</b></span>
       </div>
+      <div className="ability-line small">
+        <b>Habilidade: {abilityName(abilityOf(mon.speciesId))}</b> — {abilityDesc(abilityOf(mon.speciesId))}
+      </div>
+      {mon.held && <div className="small">Segurando: <b>{ITEMS[mon.held as ItemId]?.name}</b></div>}
+      {MEGA_OF[mon.speciesId] && <div className="small">✨ Pode megaevoluir em <b>{MEGA_OF[mon.speciesId].map((id) => POKEDEX[id].name).join(' / ')}</b> segurando a Pedra Mega.</div>}
       <div className="small muted">Experiência</div>
       <XpBar mon={mon} />
       <div className="detail-moves">
@@ -39,7 +46,7 @@ export function TeamScreen() {
   const { save, update, pushEvolutions } = useGame()
   const [selected, setSelected] = useState(save.team[0].uid)
   const [options, setOptions] = useState(false)
-  const [panel, setPanel] = useState<null | 'moves' | 'nick'>(null)
+  const [panel, setPanel] = useState<null | 'moves' | 'nick' | 'held'>(null)
   const [nick, setNick] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
   const mon = save.team.find((m) => m.uid === selected) ?? save.team[0]
@@ -67,6 +74,19 @@ export function TeamScreen() {
     update((s) => ({ ...s, team: s.team.map((m) => (m.uid === mon.uid ? { ...m, moves, known: knownMoves(mon) } : m)) }))
     setMsg(null)
   }
+  // Itens de segurar: equipa (devolve o anterior para a mochila) ou tira
+  function hold(id: ItemId | null) {
+    update((s) => {
+      const bag = { ...s.bag }
+      const cur = mon.held as ItemId | undefined
+      if (cur) bag[cur] = (bag[cur] ?? 0) + 1
+      if (id) bag[id] = (bag[id] ?? 1) - 1
+      return { ...s, bag, team: s.team.map((m) => (m.uid === mon.uid ? { ...m, held: id ?? undefined } : m)) }
+    })
+    setMsg(id ? `${displayName(mon)} agora segura ${ITEMS[id].name}.` : `${displayName(mon)} devolveu o item para a mochila.`)
+    setPanel(null)
+  }
+  const heldInBag = (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].kind === 'held' && (save.bag[id] ?? 0) > 0)
   function saveNick() {
     const value = nick.trim().slice(0, 12)
     update((s) => ({ ...s, team: s.team.map((m) => (m.uid === mon.uid ? { ...m, nickname: value || undefined } : m)) }))
@@ -112,6 +132,20 @@ export function TeamScreen() {
         <div className="options-sheet">
           <button className="btn" onClick={() => setPanel(panel === 'moves' ? null : 'moves')}>Trocar golpes</button>
           <button className="btn" onClick={() => { setNick(mon.nickname ?? ''); setPanel(panel === 'nick' ? null : 'nick') }}>Dar apelido</button>
+          <button className="btn" onClick={() => setPanel(panel === 'held' ? null : 'held')}>{mon.held ? `Item: ${ITEMS[mon.held as ItemId]?.name ?? mon.held}` : 'Segurar item'}</button>
+          {panel === 'held' && (
+            <div className="move-picker">
+              {heldInBag.length === 0 && <p className="small muted">Nenhum item de segurar na mochila. Compre no Pokémart (aba Batalha).</p>}
+              {heldInBag.map((id) => (
+                <button key={id} className="move-option" onClick={() => hold(id)}>
+                  <ItemIcon id={id} size={30} />
+                  <strong>{ITEMS[id].name}</strong>
+                  <span className="small muted">{ITEMS[id].description}</span>
+                </button>
+              ))}
+              {mon.held && <button className="btn btn-ghost" onClick={() => hold(null)}>Tirar item</button>}
+            </div>
+          )}
           {panel === 'moves' && (
             <div className="move-picker">
               <p className="small muted">Marque até 4 golpes ativos ({mon.moves.length}/4):</p>
@@ -241,14 +275,16 @@ export function PokedexScreen() {
   const [query, setQuery] = useState('')
   const [tab, setTab] = useState<'normal' | 'shiny'>('normal')
   const [gen, setGen] = useState(save.region === 'johto' ? 2 : 1)
+  const [detail, setDetail] = useState<number | null>(null)
   const q = query.trim().toLowerCase()
   const shinies = shinySpecies(save)
-  const inGen = ALL_SPECIES.filter((sp) => q || sp.generation === gen)
+  const inGen = gen === 0 && !q ? FORM_SPECIES : ALL_SPECIES.filter((sp) => q || sp.generation === gen)
   const list = inGen.filter((sp) => !q || (save.seen.includes(sp.id) && sp.name.toLowerCase().includes(q)) || String(sp.id).includes(q))
   const genCaught = inGen.filter((sp) => save.caught.includes(sp.id)).length
   return (
     <div className="screen">
       <Ribbon>Pokédex</Ribbon>
+      {detail !== null && <DexDetail id={detail} onClose={() => setDetail(null)} onGo={setDetail} />}
       <div className="subtabs dex-tabs">
         <button className={tab === 'normal' ? 'on' : ''} onClick={() => setTab('normal')}>Normal</button>
         <button className={tab === 'shiny' ? 'on' : ''} onClick={() => setTab('shiny')}>✨ Shiny</button>
@@ -259,8 +295,9 @@ export function PokedexScreen() {
             {i + 1}ª {name}
           </button>
         ))}
+        <button className={`region-tab ${gen === 0 ? 'on' : ''}`} onClick={() => { setGen(0); setQuery('') }}>🌍 Formas regionais</button>
       </div>
-      {!q && <p className="muted small">{GENERATIONS[gen - 1]}: capturados {genCaught} de {inGen.length}</p>}
+      {!q && <p className="muted small">{gen === 0 ? 'Formas regionais' : GENERATIONS[gen - 1]}: capturados {genCaught} de {inGen.length}</p>}
       <p className="muted small">
         {tab === 'normal'
           ? `Vistos ${save.seen.length} · Capturados ${save.caught.length} de ${ALL_SPECIES.length}`
@@ -273,10 +310,10 @@ export function PokedexScreen() {
             const seen = save.seen.includes(sp.id)
             const caught = save.caught.includes(sp.id)
             return (
-              <div key={sp.id} className={`dex-line ${seen ? '' : 'unknown'}`}>
+              <button key={sp.id} className={`dex-line ${seen ? '' : 'unknown'}`} disabled={!seen} onClick={() => setDetail(sp.id)}>
                 {seen ? <MonSprite speciesId={sp.id} size={40} /> : <div className="dex-unknown">?</div>}
                 <div className="dex-line-info">
-                  <strong>#{String(sp.id).padStart(3, '0')} - {seen ? sp.name : '???'}</strong>
+                  <strong>#{dexNumber(sp.id)} - {seen ? sp.name : '???'}</strong>
                   <div className="row-inline">
                     <span className={`dex-ball ${caught ? 'on' : ''}`} title={caught ? 'Capturado' : 'Não capturado'} />
                     {seen && sp.types.map((t) => <TypeBadge key={t} type={t} />)}
@@ -284,7 +321,8 @@ export function PokedexScreen() {
                     {seen && sp.legendary && <span className="legend-tag small">{sp.legendary === 2 ? '✦ Mítico' : '✦ Lendário'}</span>}
                   </div>
                 </div>
-              </div>
+                {seen && <span className="chev">›</span>}
+              </button>
             )
           })}
         </div>
@@ -298,7 +336,7 @@ export function PokedexScreen() {
                 <div className="shiny-sprite">
                   <MonSprite speciesId={sp.id} size={56} shiny />
                 </div>
-                <span className="small">#{String(sp.id).padStart(3, '0')}</span>
+                <span className="small">#{dexNumber(sp.id)}</span>
                 <span className="small shiny-name">{got || seen ? sp.name : '???'}</span>
               </div>
             )

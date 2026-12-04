@@ -1,5 +1,6 @@
 import type { PokeType } from './types'
 import { NEW_REGIONS } from './regions'
+import { FORMS } from './forms'
 
 export type MapZone = {
   id: string
@@ -92,9 +93,10 @@ import type { StoneId } from './pokedex'
 export type ItemId =
   | 'pokebola' | 'grandebola' | 'ultrabola' | 'bolamestra'
   | 'pocao' | 'superpocao' | 'hiperpocao' | 'pocaomax' | 'reviver' | 'revivermax'
-  | 'curatotal' | 'docerara' | 'expshare' | 'ataquex' | 'defesax' | 'velocidadex' | StoneId
+  | 'curatotal' | 'docerara' | 'expshare' | 'ataquex' | 'defesax' | 'velocidadex'
+  | 'pedramega' | 'restos' | 'faixafoco' | 'orbevida' | 'garrarapida' | 'ovosorte' | 'moedaamuleto' | 'isca' | 'incensoshiny' | StoneId
 
-export type ItemKind = 'ball' | 'heal' | 'revive' | 'cure' | 'stone' | 'candy' | 'key' | 'boost'
+export type ItemKind = 'ball' | 'heal' | 'revive' | 'cure' | 'stone' | 'candy' | 'key' | 'boost' | 'held' | 'explore'
 
 export type ItemInfo = { name: string; price: number; description: string; kind: ItemKind; value: number; badgesRequired: number }
 
@@ -114,6 +116,17 @@ export const ITEMS: Record<ItemId, ItemInfo> = {
   ataquex: { name: 'Ataque X', price: 1000, description: 'Usado na batalha: aumenta muito o Ataque do Pokémon até ele sair da luta.', kind: 'boost', value: 0, badgesRequired: 1 },
   defesax: { name: 'Defesa X', price: 1000, description: 'Usado na batalha: aumenta muito a Defesa do Pokémon até ele sair da luta.', kind: 'boost', value: 1, badgesRequired: 1 },
   velocidadex: { name: 'Velocidade X', price: 1000, description: 'Usado na batalha: aumenta muito a Velocidade do Pokémon até ele sair da luta.', kind: 'boost', value: 2, badgesRequired: 1 },
+  // Itens de segurar (o Pokémon usa sozinho na batalha). Equipe em Meu Time → Opções.
+  pedramega: { name: 'Pedra Mega', price: 30000, description: 'Segurar: se o Pokémon tiver megaevolução, ele megaevolui ao entrar na batalha (uma vez por batalha). Só para o seu time.', kind: 'held', value: 0, badgesRequired: 8 },
+  restos: { name: 'Restos', price: 6000, description: 'Segurar: recupera um pouco de HP no fim de cada turno.', kind: 'held', value: 0, badgesRequired: 3 },
+  faixafoco: { name: 'Faixa de Foco', price: 5000, description: 'Segurar: com HP cheio, aguenta um golpe que derrubaria e fica com 1 de HP. Some depois de usar.', kind: 'held', value: 0, badgesRequired: 4 },
+  orbevida: { name: 'Orbe da Vida', price: 8000, description: 'Segurar: golpes causam 30% a mais de dano, mas quem segura perde um pouco de HP a cada ataque.', kind: 'held', value: 0, badgesRequired: 5 },
+  garrarapida: { name: 'Garra Rápida', price: 4000, description: 'Segurar: às vezes (20%) ataca primeiro, mesmo sendo mais lento.', kind: 'held', value: 0, badgesRequired: 2 },
+  ovosorte: { name: 'Ovo da Sorte', price: 7000, description: 'Segurar: ganha 50% a mais de XP nas batalhas.', kind: 'held', value: 0, badgesRequired: 2 },
+  moedaamuleto: { name: 'Moeda Amuleto', price: 15000, description: 'Fica ativa na mochila: dobra o dinheiro ganho nas batalhas. Compra uma vez só.', kind: 'key', value: 2, badgesRequired: 4 },
+  // Itens de explorar (usados pela Mochila)
+  isca: { name: 'Isca da Pokédex', price: 1500, description: 'Nas próximas 25 explorações, aparecem de preferência Pokémon que você ainda não capturou.', kind: 'explore', value: 25, badgesRequired: 1 },
+  incensoshiny: { name: 'Incenso Brilhante', price: 6000, description: 'Nas próximas 30 explorações, a chance de shiny fica 4 vezes maior.', kind: 'explore', value: 30, badgesRequired: 3 },
   expshare: { name: 'Exp. Share', price: 8000, description: 'Fica ativo na mochila: os Pokémon do time que não lutaram ganham metade da XP. Compra uma vez só.', kind: 'key', value: 0.5, badgesRequired: 1 },
   pedrafogo: { name: 'Pedra Fogo', price: 5000, description: 'Evolui Vulpix, Growlithe e Eevee.', kind: 'stone', value: 0, badgesRequired: 2 },
   pedraagua: { name: 'Pedra Água', price: 5000, description: 'Evolui Staryu, Shellder e Eevee.', kind: 'stone', value: 0, badgesRequired: 2 },
@@ -121,13 +134,15 @@ export const ITEMS: Record<ItemId, ItemInfo> = {
   pedrafolha: { name: 'Pedra Folha', price: 5000, description: 'Evolui Gloom e Weepinbell.', kind: 'stone', value: 0, badgesRequired: 2 },
   pedralua: { name: 'Pedra Lunar', price: 5000, description: 'Evolui Clefairy, Jigglypuff e Eevee (em Umbreon).', kind: 'stone', value: 0, badgesRequired: 2 },
   pedrasol: { name: 'Pedra Solar', price: 5000, description: 'Evolui Sunkern, Gloom (em Bellossom) e Eevee (em Espeon).', kind: 'stone', value: 0, badgesRequired: 8 },
+  pedragelo: { name: 'Pedra Gelo', price: 5000, description: 'Evolui Vulpix e Sandshrew de Alola, Darumaka de Galar e Eevee (em Glaceon).', kind: 'stone', value: 0, badgesRequired: 4 },
 }
 
 // Abas da mochila e do Pokémart
 export const ITEM_TABS: { id: string; label: string; kinds: ItemKind[] }[] = [
   { id: 'bolas', label: 'Pokébolas', kinds: ['ball'] },
   { id: 'cura', label: 'Cura', kinds: ['heal', 'cure', 'revive'] },
-  { id: 'batalha', label: 'Batalha', kinds: ['boost'] },
+  { id: 'batalha', label: 'Batalha', kinds: ['boost', 'held'] },
+  { id: 'explorar', label: 'Explorar', kinds: ['explore'] },
   { id: 'evolucao', label: 'Evolução', kinds: ['stone'] },
   { id: 'outros', label: 'Outros', kinds: ['candy', 'key'] },
 ]
@@ -141,7 +156,8 @@ export const ITEM_IMAGE: Record<ItemId, string> = {
   pokebola: 'poke-ball', grandebola: 'great-ball', ultrabola: 'ultra-ball', bolamestra: 'master-ball',
   pocao: 'potion', superpocao: 'super-potion', hiperpocao: 'hyper-potion', reviver: 'revive',
   pocaomax: 'max-potion', curatotal: 'full-heal', revivermax: 'max-revive', docerara: 'rare-candy', expshare: 'exp-share', ataquex: 'x-attack', defesax: 'x-defense', velocidadex: 'x-speed',
-  pedrafogo: 'fire-stone', pedraagua: 'water-stone', pedratrovao: 'thunder-stone', pedrafolha: 'leaf-stone', pedralua: 'moon-stone', pedrasol: 'sun-stone',
+  pedramega: 'key-stone', restos: 'leftovers', faixafoco: 'focus-sash', orbevida: 'life-orb', garrarapida: 'quick-claw', ovosorte: 'lucky-egg', moedaamuleto: 'amulet-coin', isca: 'lure', incensoshiny: 'shiny-charm',
+  pedrafogo: 'fire-stone', pedraagua: 'water-stone', pedratrovao: 'thunder-stone', pedrafolha: 'leaf-stone', pedralua: 'moon-stone', pedrasol: 'sun-stone', pedragelo: 'ice-stone',
 }
 
 // Liga Pokémon: 4 membros da Elite e o Campeão, em sequência, sem curar entre as lutas
@@ -239,6 +255,20 @@ export const REGIONS: Region[] = [
 ]
 // Regiões que ainda vão entrar no jogo (aparecem bloqueadas nas abas). Hoje todas já existem.
 export const FUTURE_REGIONS: string[] = []
+// Formas regionais entram nos mapas da região delas (aves lendárias de Galar ficam em Maps.tsx)
+const FORM_LEGENDS = new Set([10169, 10170, 10171])
+const evolvedForms = new Set(FORMS.flatMap((f) => (f[9] ? [f[9][2]] : [])))
+for (const [id, , , types, , , , region] of FORMS) {
+  if (FORM_LEGENDS.has(id)) continue
+  const r = REGIONS.find((x) => x.id === region)
+  if (!r) continue
+  const score = (m: MapZone) => types.filter((t) => m.types.includes(t)).length
+  const best = Math.max(...r.maps.map(score))
+  const cands = r.maps.filter((m) => score(m) === best)
+  const evolved = evolvedForms.has(id)
+  const map = evolved ? cands[cands.length - 1] : cands[0]
+  map.encounters.push([id, evolved ? 2 : 6])
+}
 export const ALL_GYMS: Gym[] = REGIONS.flatMap((r) => r.gyms)
 export const ALL_MAPS: MapZone[] = REGIONS.flatMap((r) => r.maps)
 export function regionById(id: RegionId | undefined): Region {

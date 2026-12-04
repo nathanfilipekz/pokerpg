@@ -4,6 +4,7 @@ import { IconBadgeCase, IconCalendar, IconCoin, IconHome, IconShield, IconSpecie
 import { REGIONS, FUTURE_REGIONS, ALL_GYMS, regionById, type RegionId, ITEM_TABS, ITEMS, ballLabel, type ItemId } from '../data/world'
 import { TYPE_INFO } from '../data/types'
 import { ALL_SPECIES } from '../data/pokedex'
+import { AccountPanel } from './Online'
 import { exportSave, PROTAGONIST, trainerLevel, trainerXpFor, useGame, type Gender } from '../state/game'
 import { resetSettings, setSettings, useSettings, type Settings } from '../state/settings'
 import { sfx } from '../engine/audio'
@@ -342,11 +343,7 @@ export function ConfigScreen({ onExit }: { onExit: () => void }) {
 
       <h3 className="cfg-title">Conta</h3>
       <div className="glass cfg-group">
-        <Row label="Status" hint="O progresso fica salvo só neste navegador">
-          <span className="pill-offline">Offline</span>
-        </Row>
-        <button className="btn btn-lg" disabled>Vincular conta (em breve)</button>
-        <p className="small muted">Com uma conta, o save fica na nuvem e dá para jogar em outro aparelho e aparecer no Ranking. Enquanto isso, use o backup abaixo.</p>
+        <AccountPanel />
       </div>
 
       <h3 className="cfg-title">Dados do jogo</h3>
@@ -368,6 +365,17 @@ export function ConfigScreen({ onExit }: { onExit: () => void }) {
 
       <h3 className="cfg-title">Testes</h3>
       <div className="glass cfg-group">
+        <Row label="Tutorial" hint="Mostra de novo a explicação do começo do jogo">
+          <button className="btn btn-small" onClick={() => update((s) => ({ ...s, tutorialDone: false }))}>Ver tutorial</button>
+        </Row>
+        <Row label="Hora do jogo" hint="Automático segue o relógio (dia 6h–18h, noite 18h–6h). Fixe em dia ou noite para testar os Pokémon de cada período.">
+          <span />
+        </Row>
+        <div className="segmented">
+          {([['auto', '🕒 Automático'], ['dia', '☀️ Dia'], ['noite', '🌙 Noite']] as const).map(([v, label]) => (
+            <button key={v} className={st.timeMode === v ? 'on' : ''} onClick={() => setSettings({ timeMode: v })}>{label}</button>
+          ))}
+        </div>
         <Row label="Liberar tudo" hint="Abre todos os mapas, ginásios, ligas e regiões para testar. Desligue para voltar ao normal (as insígnias que você ganhar continuam valendo).">
           <Toggle on={st.unlockAll} onChange={(v) => { setSettings({ unlockAll: v }); setTestMsg(v ? 'Tudo liberado! Veja em Mapas, Ginásios e Liga.' : 'Modo teste desligado: bloqueios de volta.') }} />
         </Row>

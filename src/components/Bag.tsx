@@ -71,11 +71,31 @@ export function BagScreen() {
         <p className="glass small">As Pokébolas são usadas na batalha, pela Mochila. Lá aparece a chance de captura contra o Pokémon da vez.</p>
       )}
 
+      {selected && ITEMS[selected].kind === 'held' && (
+        <p className="glass small">Para usar, entre em <b>Meu Time</b>, escolha o Pokémon e toque em <b>Opções → Segurar item</b>.</p>
+      )}
+
+      {selected && ITEMS[selected].kind === 'explore' && (
+        <div className="glass small">
+          <p>{ITEMS[selected].description}</p>
+          {(selected === 'isca' ? save.lure : save.shinyBoost) ? (
+            <p className="muted">Já está ativo: faltam {selected === 'isca' ? save.lure : save.shinyBoost} explorações.</p>
+          ) : (
+            <button className="btn btn-primary" onClick={() => {
+              const id = selected
+              update((s) => ({ ...s, bag: { ...s.bag, [id]: (s.bag[id] ?? 1) - 1 }, ...(id === 'isca' ? { lure: ITEMS[id].value } : { shinyBoost: ITEMS[id].value }) }))
+              setMsg({ text: `${ITEMS[id].name} ativado!`, ok: true })
+              if ((save.bag[id] ?? 0) <= 1) setSelected(null)
+            }}>Usar agora</button>
+          )}
+        </div>
+      )}
+
       {selected && ITEMS[selected].kind === 'key' && (
         <p className="glass small">{ITEMS[selected].name} está ativo: {ITEMS[selected].description}</p>
       )}
 
-      {selected && ITEMS[selected].kind !== 'ball' && ITEMS[selected].kind !== 'key' && ITEMS[selected].kind !== 'boost' && (
+      {selected && !['ball', 'key', 'boost', 'held', 'explore'].includes(ITEMS[selected].kind) && (
         <div className="list" style={{ marginTop: 14 }}>
           <p className="small">Usar <b>{ITEMS[selected].name}</b> em qual Pokémon?</p>
           {save.team.map((m) => {

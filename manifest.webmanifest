@@ -1,0 +1,17 @@
+{
+  "name": "PokéRPG",
+  "short_name": "PokéRPG",
+  "description": "Jogo de estudo do Nathan, inspirado no Poké RPG do Windows Phone.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0e1640",
+  "theme_color": "#1b2758",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

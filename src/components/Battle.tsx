@@ -3,7 +3,9 @@ import { MOVES } from '../data/moves'
 import { ITEMS, type ItemId } from '../data/world'
 import { POKEDEX } from '../data/pokedex'
 import { effectiveness, TYPE_INFO, type PokeType } from '../data/types'
-import { calcAttack, catchChance, chooseEnemyMove, effectText } from '../engine/battle'
+import { absorbs, calcAttack, catchChance, chooseEnemyMove, effectText, WEATHER_ABILITY, WEATHER_BY_ZONE, WEATHER_INFO, type Weather } from '../engine/battle'
+import { abilityName, abilityOf } from '../data/abilities'
+import { MEGA_OF } from '../data/pokedex'
 import { boostMult, canGetStatus, displayName, gainXp, STATUS_INFO, statsOf, xpReward, type Mon } from '../engine/pokemon'
 import { STAT_LABEL, type Move, type Status } from '../data/moves'
 import { TrainerArt } from './TrainerArt'
@@ -41,6 +43,8 @@ type State = {
   caught?: Mon
   outcome?: BattleOutcome
   seen: number[]
+  weather?: Weather
+  megaUsed?: boolean // já megaevoluiu nesta batalha
 }
 
 type Props = {
@@ -55,26 +59,68 @@ type Props = {
   onFinish: (r: BattleResult) => void
 }
 
+// Ao entrar na batalha: habilidades de clima e Intimidação
+function onEnter(s: State, side: 'p' | 'e', name: (m: Mon, side: 'p' | 'e') => string): string[] {
+  const me = side === 'p' ? s.team[s.active] : s.enemies[s.ei]
+  const foe = side === 'p' ? s.enemies[s.ei] : s.team[s.active]
+  const out: string[] = []
+  // Megaevolução: Pedra Mega, uma vez por batalha, só o time do jogador
+  const megas = MEGA_OF[me.speciesId]
+  if (side === 'p' && me.held === 'pedramega' && megas?.length && !s.megaUsed && me.hp > 0) {
+    const oldMax = statsOf(me).hp
+    const before = displayName(me)
+    me.megaFrom = me.speciesId
+    me.speciesId = megas[0]
+    me.hp = Math.max(1, Math.round((me.hp / oldMax) * statsOf(me).hp))
+    s.megaUsed = true
+    out.push(`✨ ${before} megaevoluiu em ${POKEDEX[me.speciesId].name}!`)
+  }
+  const ab = abilityOf(me.speciesId)
+  if (WEATHER_ABILITY[ab] && s.weather !== WEATHER_ABILITY[ab]) {
+    s.weather = WEATHER_ABILITY[ab]
+    out.push(`${abilityName(ab)} de ${name(me, side)}: ${WEATHER_INFO[s.weather].start}`)
+  }
+  if (ab === 'intimidate' && foe && foe.hp > 0) {
+    const fAb = abilityOf(foe.speciesId)
+    const foeName = name(foe, side === 'p' ? 'e' : 'p')
+    if (['clear-body', 'white-smoke', 'full-metal-body', 'hyper-cutter'].includes(fAb)) out.push(`${abilityName(fAb)} de ${foeName} impediu a Intimidação!`)
+    else {
+      foe.boosts = { ...foe.boosts, atk: Math.max(-6, (foe.boosts?.atk ?? 0) - 1) }
+      out.push(`A Intimidação de ${name(me, side)} abaixou o Ataque de ${foeName}!`)
+      if (fAb === 'competitive' || fAb === 'defiant') {
+        foe.boosts = { ...foe.boosts, atk: Math.min(6, (foe.boosts?.atk ?? 0) + 2) }
+        out.push(`${abilityName(fAb)}: o Ataque de ${foeName} subiu muito!`)
+      }
+    }
+  }
+  return out
+}
+
 function clone(s: State): State {
   return { ...s, team: s.team.map((m) => ({ ...m, moves: [...m.moves] })), enemies: s.enemies.map((m) => ({ ...m })), bag: { ...s.bag }, seen: [...s.seen] }
 }
 
 export default function Battle({ team, bag, enemies, kind, leader, portrait, zone, backgrounds, onFinish }: Props) {
   const firstAlive = Math.max(0, team.findIndex((m) => m.hp > 0))
-  const [state, setState] = useState<State>({
-    team: team.map((m) => ({ ...m, moves: [...m.moves] })),
-    active: firstAlive,
-    enemies: enemies.map((m) => ({ ...m })),
-    ei: 0,
-    bag: { ...bag },
-    seen: [enemies[0].speciesId],
-  })
-  const [queue, setQueue] = useState<Msg[]>(() => {
+  const [init] = useState(() => {
+    const s: State = {
+      team: team.map((m) => ({ ...m, moves: [...m.moves] })),
+      active: firstAlive,
+      enemies: enemies.map((m) => ({ ...m })),
+      ei: 0,
+      bag: { ...bag },
+      seen: [enemies[0].speciesId],
+      weather: zone ? WEATHER_BY_ZONE[zone] : undefined,
+    }
     const first = enemies[0]
     const legendary = !!POKEDEX[first.speciesId].legendary
     const intro = kind === 'wild' ? `${first.shiny ? '✨ Uau, um shiny! ' : ''}${legendary ? `✦ O lendário ${displayName(first)} apareceu!` : `Um ${displayName(first)} selvagem apareceu!`}` : `${leader} te desafiou! ${leader} enviou ${displayName(first)}!`
-    return [{ text: intro }, { text: `Vai, ${displayName(team[firstAlive])}!` }]
+    const label = (m: Mon, side: 'p' | 'e') => (side === 'p' ? displayName(m) : kind === 'wild' ? `${displayName(m)} selvagem` : `${displayName(m)} de ${leader}`)
+    const texts = [intro, ...(s.weather ? [WEATHER_INFO[s.weather].start] : []), `Vai, ${displayName(team[firstAlive])}!`, ...onEnter(s, 'e', label), ...onEnter(s, 'p', label)]
+    return { state: s, queue: texts.map((text) => ({ text })) }
   })
+  const [state, setState] = useState<State>(init.state)
+  const [queue, setQueue] = useState<Msg[]>(init.queue)
   // Estado mostrado na tela enquanto as mensagens do turno passam (null = estado real)
   const [display, setDisplay] = useState<State | null>(null)
   const [phase, setPhase] = useState<Phase>('menu')
@@ -132,7 +178,7 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
     setPhase(next)
   }
 
-  function attack(s: State, msgs: MsgList, side: 'p' | 'e', moveKey: string) {
+  function attack(s: State, msgs: MsgList, side: 'p' | 'e', moveKey: string, lastInTurn = false) {
     const att = side === 'p' ? s.team[s.active] : s.enemies[s.ei]
     const def = side === 'p' ? s.enemies[s.ei] : s.team[s.active]
     const attName = side === 'p' ? displayName(att) : enemyLabel(att)
@@ -141,7 +187,7 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
 
     // Status que impedem de atacar
     if (att.status === 'dormindo') {
-      att.sleepTurns = (att.sleepTurns ?? 1) - 1
+      att.sleepTurns = (att.sleepTurns ?? 1) - (abilityOf(att.speciesId) === 'early-bird' ? 2 : 1)
       if (att.sleepTurns > 0) {
         msgs.push(`${attName} está dormindo profundamente...`)
         return
@@ -166,7 +212,11 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
     const move = MOVES[moveKey]
     const idx = msgs.length
     msgs.push(`${attName} usou ${move.name}!`)
-    const r = calcAttack(att, def, moveKey)
+    const r = calcAttack(att, def, moveKey, Math.random, false, s.weather, lastInTurn)
+    const aAbil = abilityOf(att.speciesId)
+    // Efeitos extras: Pó Escudo e Força Bruta tiram; Graça Serena dobra a chance
+    const secondary = abilityOf(def.speciesId) !== 'shield-dust' && aAbil !== 'sheer-force'
+    const chanceMult = aAbil === 'serene-grace' ? 2 : 1
     ;(msgs.fx ??= new Map()).set(idx, { side, type: move.type, hit: r.hit && r.effect !== 0, status: move.power === 0 })
     if (!r.hit) {
       msgs.push('Mas errou!')
@@ -186,19 +236,30 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
       if (!canGetStatus(def, move.effect.status)) return void msgs.push('Mas falhou!')
       giveStatus(def, move.effect.status)
       msgs.push(`${defName} ${STATUS_INFO[move.effect.status].got}!`)
+      sync(def, att, move.effect.status, defName, attName, msgs)
       last()
       return
     }
 
+    const fullBefore = def.hp >= statsOf(def).hp
+    const lifeOrb = att.held === 'orbevida' && r.damage > 0
+    if (lifeOrb) r.damage = Math.floor(r.damage * 1.3)
+    if (absorbs(def, move.type)) {
+      const max = statsOf(def).hp
+      def.hp = Math.min(max, def.hp + Math.floor(max / 4))
+      msgs.push(`${defName} absorveu o golpe com ${abilityName(abilityOf(def.speciesId))}!`)
+      last()
+      return
+    }
     def.hp = Math.max(0, def.hp - r.damage)
     // Vários acertos: cada acerto extra calcula o dano de novo
     let crit = r.crit
     if (move.hits && r.effect > 0) {
       const [lo, hi] = move.hits
-      const total = lo + Math.floor(Math.random() * (hi - lo + 1))
+      const total = aAbil === 'skill-link' ? hi : lo + Math.floor(Math.random() * (hi - lo + 1))
       let count = 1
       while (count < total && def.hp > 0) {
-        const again = calcAttack(att, def, moveKey, Math.random, true)
+        const again = calcAttack(att, def, moveKey, Math.random, true, s.weather, lastInTurn)
         def.hp = Math.max(0, def.hp - again.damage)
         crit ||= again.crit
         count += 1
@@ -206,6 +267,36 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
       snapAt(s, msgs, idx)
       msgs.push(`Acertou ${count} ${count === 1 ? 'vez' : 'vezes'}!`)
     } else snapAt(s, msgs, idx)
+    // Faixa de Foco: com HP cheio, aguenta com 1 de HP
+    if (def.hp <= 0 && fullBefore && !move.hits && (def.held === 'faixafoco' || abilityOf(def.speciesId) === 'sturdy')) {
+      def.hp = 1
+      if (abilityOf(def.speciesId) === 'sturdy') msgs.push(`${defName} aguentou firme com Robustez!`)
+      else {
+        def.held = undefined
+        msgs.push(`${defName} aguentou firme com a Faixa de Foco!`)
+      }
+      snapAt(s, msgs, msgs.length - 1)
+    }
+    // Habilidades de contato: quem acertou pode sofrer
+    const dAb = abilityOf(def.speciesId)
+    const contact: Record<string, Status> = { static: 'paralisado', 'flame-body': 'queimado', 'poison-point': 'veneno' }
+    if (r.damage > 0 && att.hp > 0) {
+      if (contact[dAb] && canGetStatus(att, contact[dAb]) && Math.random() < 0.3) {
+        giveStatus(att, contact[dAb])
+        msgs.push(`${abilityName(dAb)} de ${defName}: ${attName} ${STATUS_INFO[contact[dAb]].got}!`)
+        snapAt(s, msgs, msgs.length - 1)
+      }
+      if ((dAb === 'rough-skin' || dAb === 'iron-barbs') && aAbil !== 'magic-guard') {
+        att.hp = Math.max(0, att.hp - Math.max(1, Math.floor(statsOf(att).hp / 8)))
+        msgs.push(`${attName} se machucou com ${abilityName(dAb)} de ${defName}!`)
+        snapAt(s, msgs, msgs.length - 1)
+      }
+    }
+    if (lifeOrb && att.hp > 0 && aAbil !== 'magic-guard') {
+      att.hp = Math.max(0, att.hp - Math.max(1, Math.floor(statsOf(att).hp / 10)))
+      msgs.push(`${attName} perdeu um pouco de HP pelo Orbe da Vida.`)
+      snapAt(s, msgs, msgs.length - 1)
+    }
     if (crit && r.damage > 0) msgs.push('Um golpe crítico!')
     const eff = effectText(r.effect)
     if (eff) msgs.push(eff)
@@ -213,13 +304,19 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
       def.status = undefined
       msgs.push(`${defName} desmaiou!`)
       last()
-    } else if (move.effect && r.effect > 0 && canGetStatus(def, move.effect.status) && Math.random() * 100 < move.effect.chance) {
+      // Autoconfiança / Impulso de Fera: Ataque sobe ao derrubar
+      if ((aAbil === 'moxie' || aAbil === 'beast-boost') && att.hp > 0 && (att.boosts?.atk ?? 0) < 6) {
+        att.boosts = { ...att.boosts, atk: (att.boosts?.atk ?? 0) + 1 }
+        msgs.push(`${abilityName(aAbil)}: o Ataque de ${attName} subiu!`)
+      }
+    } else if (secondary && move.effect && r.effect > 0 && canGetStatus(def, move.effect.status) && Math.random() * 100 < move.effect.chance * chanceMult) {
       giveStatus(def, move.effect.status)
       msgs.push(`${defName} ${STATUS_INFO[move.effect.status].got}!`)
+      sync(def, att, move.effect.status, defName, attName, msgs)
       last()
     }
     // Efeito extra de atributo em golpe de dano
-    if (move.stat && r.effect > 0 && (move.stat.who === 'self' ? att.hp > 0 : def.hp > 0) && Math.random() * 100 < (move.stat.chance ?? 100)) {
+    if ((secondary || move.stat?.who === 'self') && aAbil !== 'sheer-force' && move.stat && r.effect > 0 && (move.stat.who === 'self' ? att.hp > 0 : def.hp > 0) && Math.random() * 100 < (move.stat.chance ?? 100) * chanceMult) {
       if (applyBoost(move, att, def, attName, defName, msgs)) last()
     }
   }
@@ -229,6 +326,12 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
     if (!move.stat) return false
     const target = move.stat.who === 'self' ? att : def
     const name = move.stat.who === 'self' ? attName : defName
+    const tAb = abilityOf(target.speciesId)
+    // Corpo Puro e parecidas: o inimigo não consegue abaixar os atributos
+    if (move.stat.who === 'foe' && move.stat.stages < 0 && (['clear-body', 'white-smoke', 'full-metal-body'].includes(tAb) || (tAb === 'hyper-cutter' && move.stat.stat === 'atk'))) {
+      msgs.push(`${abilityName(tAb)} de ${name} impediu a queda!`)
+      return true
+    }
     const cur = target.boosts?.[move.stat.stat] ?? 0
     const next = Math.max(-6, Math.min(6, cur + move.stat.stages))
     if (next === cur) {
@@ -238,7 +341,19 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
     target.boosts = { ...target.boosts, [move.stat.stat]: next }
     const big = Math.abs(move.stat.stages) >= 2
     msgs.push(`${STAT_LABEL[move.stat.stat].replace(/^(o|a) /, (x) => x.toUpperCase())} de ${name} ${move.stat.stages > 0 ? (big ? 'subiu muito' : 'subiu') : big ? 'caiu muito' : 'caiu'}!`)
+    // Competitivo / Desafiador: reage subindo o Ataque
+    if (move.stat.who === 'foe' && move.stat.stages < 0 && (tAb === 'competitive' || tAb === 'defiant')) {
+      target.boosts = { ...target.boosts, atk: Math.min(6, (target.boosts?.atk ?? 0) + 2) }
+      msgs.push(`${abilityName(tAb)}: o Ataque de ${name} subiu muito!`)
+    }
     return true
+  }
+
+  // Sincronizar: devolve veneno, queimadura ou paralisia para quem causou
+  function sync(victim: Mon, source: Mon, st: Status, victimName: string, sourceName: string, msgs: MsgList) {
+    if (abilityOf(victim.speciesId) !== 'synchronize' || st === 'dormindo' || st === 'congelado' || !canGetStatus(source, st)) return
+    giveStatus(source, st)
+    msgs.push(`Sincronizar de ${victimName}: ${sourceName} ${STATUS_INFO[st].got}!`)
   }
 
   function giveStatus(m: Mon, st: Status) {
@@ -250,7 +365,46 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
   function endOfTurn(s: State, msgs: MsgList) {
     for (const side of ['p', 'e'] as const) {
       const m = side === 'p' ? s.team[s.active] : s.enemies[s.ei]
-      if (m.hp <= 0 || (m.status !== 'veneno' && m.status !== 'queimado')) continue
+      const max = statsOf(m).hp
+      const ab = abilityOf(m.speciesId)
+      const label = side === 'p' ? displayName(m) : enemyLabel(m)
+      if (m.hp > 0 && (s.weather === 'chuva' && ab === 'rain-dish' || s.weather === 'neve' && ab === 'ice-body') && m.hp < max) {
+        m.hp = Math.min(max, m.hp + Math.max(1, Math.floor(max / 16)))
+        msgs.push(`${abilityName(ab)}: ${label} recuperou um pouco de HP.`)
+        snapAt(s, msgs, msgs.length - 1)
+      }
+      if (m.hp > 0 && s.weather === 'sol' && ab === 'solar-power') {
+        m.hp = Math.max(1, m.hp - Math.max(1, Math.floor(max / 8)))
+        msgs.push(`${label} perdeu HP com o Poder Solar.`)
+        snapAt(s, msgs, msgs.length - 1)
+      }
+      if (m.hp > 0 && s.weather === 'areia' && ab !== 'sand-veil' && ab !== 'sand-rush' && ab !== 'magic-guard' && !POKEDEX[m.speciesId].types.some((t) => t === 'pedra' || t === 'terra' || t === 'aco')) {
+        m.hp = Math.max(0, m.hp - Math.max(1, Math.floor(max / 16)))
+        msgs.push(`A areia machucou ${label}.`)
+        snapAt(s, msgs, msgs.length - 1)
+        if (m.hp <= 0) {
+          m.status = undefined
+          msgs.push(`${label} desmaiou!`)
+          snapAt(s, msgs, msgs.length - 1)
+          continue
+        }
+      }
+      if (m.hp > 0 && ab === 'speed-boost' && (m.boosts?.spd ?? 0) < 6) {
+        m.boosts = { ...m.boosts, spd: (m.boosts?.spd ?? 0) + 1 }
+        msgs.push(`Acelerar: a Velocidade de ${label} subiu!`)
+      }
+      if (m.hp > 0 && ab === 'shed-skin' && m.status && Math.random() < 0.3) {
+        m.status = undefined
+        m.sleepTurns = undefined
+        msgs.push(`${label} trocou de pele e se curou!`)
+        snapAt(s, msgs, msgs.length - 1)
+      }
+      if (m.hp > 0 && m.held === 'restos' && m.hp < max) {
+        m.hp = Math.min(max, m.hp + Math.max(1, Math.floor(max / 16)))
+        msgs.push(`${side === 'p' ? displayName(m) : enemyLabel(m)} recuperou um pouco de HP com os Restos.`)
+        snapAt(s, msgs, msgs.length - 1)
+      }
+      if (m.hp <= 0 || (m.status !== 'veneno' && m.status !== 'queimado') || ab === 'magic-guard') continue
       const name = side === 'p' ? displayName(m) : enemyLabel(m)
       const dmg = Math.max(1, Math.floor(statsOf(m).hp / (m.status === 'veneno' ? 8 : 16)))
       m.hp = Math.max(0, m.hp - dmg)
@@ -269,7 +423,7 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
     const e = s.enemies[s.ei]
     const p = s.team[s.active]
     if (e.hp <= 0) {
-      const gain = xpReward(e, kind === 'trainer')
+      const gain = Math.floor(xpReward(e, kind === 'trainer') * (p.held === 'ovosorte' ? 1.5 : 1))
       const xpIdx = msgs.length
       msgs.push(`${displayName(p)} ganhou ${gain} de XP!`)
       const { mon, events } = gainXp(p, gain, { evolve: false })
@@ -299,6 +453,7 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
         const next = s.enemies[s.ei]
         if (!s.seen.includes(next.speciesId)) s.seen.push(next.speciesId)
         msgs.push(`${leader} enviou ${displayName(next)}!`)
+        msgs.push(...onEnter(s, 'e', (m, side) => (side === 'p' ? displayName(m) : enemyLabel(m))))
         snapAt(s, msgs, msgs.length - 1)
         return 'menu'
       }
@@ -327,13 +482,15 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
   function doMove(key: string) {
     const s = clone(state)
     const msgs: MsgList = []
-    const ps = statsOf(s.team[s.active]).spd * boostMult(s.team[s.active].boosts?.spd) * (s.team[s.active].status === 'paralisado' ? 0.5 : 1)
-    const es = statsOf(s.enemies[s.ei]).spd * boostMult(s.enemies[s.ei].boosts?.spd) * (s.enemies[s.ei].status === 'paralisado' ? 0.5 : 1)
-    const playerFirst = ps > es || (ps === es && Math.random() < 0.5)
+    const ps = statsOf(s.team[s.active]).spd * boostMult(s.team[s.active].boosts?.spd) * weatherSpeed(s.team[s.active], s.weather) * (s.team[s.active].status === 'paralisado' ? 0.5 : 1)
+    const es = statsOf(s.enemies[s.ei]).spd * boostMult(s.enemies[s.ei].boosts?.spd) * weatherSpeed(s.enemies[s.ei], s.weather) * (s.enemies[s.ei].status === 'paralisado' ? 0.5 : 1)
+    const pClaw = s.team[s.active].held === 'garrarapida' && Math.random() < 0.2
+    const eClaw = s.enemies[s.ei].held === 'garrarapida' && Math.random() < 0.2
+    const playerFirst = pClaw !== eClaw ? pClaw : ps > es || (ps === es && Math.random() < 0.5)
     const order: ('p' | 'e')[] = playerFirst ? ['p', 'e'] : ['e', 'p']
     for (const side of order) {
       if (s.team[s.active].hp <= 0 || s.enemies[s.ei].hp <= 0) break
-      attack(s, msgs, side, side === 'p' ? key : chooseEnemyMove(s.enemies[s.ei], s.team[s.active]))
+      attack(s, msgs, side, side === 'p' ? key : chooseEnemyMove(s.enemies[s.ei], s.team[s.active]), side === order[1])
     }
     endOfTurn(s, msgs)
     commit(s, msgs, resolve(s, msgs))
@@ -411,8 +568,10 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
     const s = clone(state)
     const forced = phase === 'force-switch'
     const msgs: MsgList = forced ? [`Vai, ${displayName(s.team[idx])}!`] : [`Volte, ${displayName(s.team[s.active])}!`, `Vai, ${displayName(s.team[idx])}!`]
-    s.team[s.active] = { ...s.team[s.active], boosts: undefined } // ao sair da batalha, as mudanças de atributo somem
+    const out = s.team[s.active]
+    s.team[s.active] = { ...out, boosts: undefined, ...(abilityOf(out.speciesId) === 'natural-cure' && out.hp > 0 ? { status: undefined, sleepTurns: undefined } : {}), ...(abilityOf(out.speciesId) === 'regenerator' && out.hp > 0 ? { hp: Math.min(statsOf(out).hp, out.hp + Math.floor(statsOf(out).hp / 3)) } : {}) } // ao sair, as mudanças de atributo somem
     s.active = idx
+    msgs.push(...onEnter(s, 'p', (m, side) => (side === 'p' ? displayName(m) : enemyLabel(m))))
     snapAt(s, msgs, msgs.length - 1)
     commit(s, msgs, forced ? 'menu' : enemyTurn(s, msgs))
   }
@@ -420,7 +579,7 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
   function run() {
     if (kind === 'trainer') return commit(clone(state), ['Não dá para fugir de uma batalha contra treinador!'], 'menu')
     const s = clone(state)
-    const chance = Math.min(1, 0.5 + 0.5 * (statsOf(s.team[s.active]).spd / statsOf(s.enemies[s.ei]).spd))
+    const chance = abilityOf(s.team[s.active].speciesId) === 'run-away' ? 1 : Math.min(1, 0.5 + 0.5 * (statsOf(s.team[s.active]).spd / statsOf(s.enemies[s.ei]).spd))
     if (Math.random() < chance) {
       s.outcome = 'run'
       return commit(s, ['Você fugiu em segurança!'], 'done')
@@ -430,7 +589,7 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
   }
 
   function finish() {
-    onFinish({ outcome: state.outcome ?? 'run', team: state.team.map(({ boosts: _b, ...m }) => m), bag: state.bag, caught: state.caught, seen: state.seen, defeated: state.enemies.filter((m) => m.hp <= 0).length })
+    onFinish({ outcome: state.outcome ?? 'run', team: state.team.map(({ boosts: _b, ...m }) => unMega(m)), bag: state.bag, caught: state.caught, seen: state.seen, defeated: state.enemies.filter((m) => m.hp <= 0).length })
   }
 
   const animating = !!anim && anim.stage !== 'result'
@@ -489,6 +648,7 @@ export default function Battle({ team, bag, enemies, kind, leader, portrait, zon
             <HpBar hp={enemy.hp} max={eStats.hp} />
             <StatusPill status={enemy.status} />
             <BoostPills mon={enemy} />
+            {view.weather && <span className="weather-pill" title={WEATHER_INFO[view.weather].label}>{WEATHER_INFO[view.weather].icon}</span>}
           </div>
           {kind === 'trainer' && (
             <div className="pokeballs">
@@ -655,4 +815,19 @@ function BoostPills({ mon }: { mon: Mon }) {
       })}
     </>
   )
+}
+
+// Habilidades que dobram a velocidade em certo clima
+function weatherSpeed(m: Mon, w?: Weather): number {
+  const ab = abilityOf(m.speciesId)
+  return (w === 'chuva' && ab === 'swift-swim') || (w === 'sol' && ab === 'chlorophyll') || (w === 'areia' && ab === 'sand-rush') || (w === 'neve' && ab === 'slush-rush') ? 2 : 1
+}
+
+// Fim da batalha: o Pokémon megaevoluído volta à forma normal (mantendo a proporção do HP)
+function unMega(m: Mon): Mon {
+  if (!m.megaFrom) return m
+  const ratio = m.hp / statsOf(m).hp
+  const back: Mon = { ...m, speciesId: m.megaFrom, megaFrom: undefined }
+  back.hp = m.hp <= 0 ? 0 : Math.max(1, Math.round(ratio * statsOf(back).hp))
+  return back
 }

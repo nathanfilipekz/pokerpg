@@ -737,3 +737,83 @@ h1, h2, h3, p, strong, b { text-shadow: 0 1px 3px #0a1030aa; }
 .move-details p { margin: 0; line-height: 1.4; }
 .move-chip { cursor: pointer; color: inherit; font: inherit; }
 .move-info-btn { margin-left: auto; font-size: 18px; padding: 0 6px; opacity: .85; cursor: pointer; }
+
+/* ranking */
+.rank-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.rank-row.me { border-color: var(--primary); box-shadow: 0 0 14px #ff4b5566; }
+.rank-pos { font-size: 20px; font-weight: 900; min-width: 38px; text-align: center; }
+.rank-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.weather-pill { font-size: 14px; line-height: 1; flex-shrink: 0; }
+.ability-line { margin: 6px 0; line-height: 1.35; }
+
+/* creche */
+.daycare-slot { display: flex; align-items: center; gap: 14px; padding: 14px; margin-bottom: 12px; }
+.egg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.egg { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px; }
+.egg-icon { font-size: 32px; }
+
+/* conquistas */
+.ach { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.ach.got { opacity: .75; }
+.ach.ready { border-color: var(--primary); box-shadow: 0 0 14px #ff4b5566; }
+.ach-icon { font-size: 26px; }
+.ach-info { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+
+/* ===== Dia e noite ===== */
+.status-time { font-size: 18px; line-height: 1; filter: drop-shadow(0 1px 2px #0008); }
+.daytime-banner { margin: 8px 0 4px; padding: 8px 12px; border-radius: 12px; font-size: 13px; border: 1px solid #ffffff44; }
+.daytime-banner.dia { background: linear-gradient(90deg, #ffd96a55, #ffffff11); }
+.daytime-banner.noite { background: linear-gradient(90deg, #3a3f9a99, #12163a66); }
+.zone-pool { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.pool-mon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; background: #ffffff18; border: 1px solid #ffffff22; }
+.pool-mon.caught { background: #3ee37f33; border-color: #3ee37f88; }
+.pool-mon.unknown img { filter: brightness(0) opacity(.55); }
+body.night .scene { background: #0b1233; }
+body.night .scene svg { filter: blur(1.5px) brightness(.42) saturate(.75) hue-rotate(12deg); }
+body.night .scene::before { content: ''; position: absolute; inset: 0; max-width: 480px; margin: 0 auto; z-index: 1; pointer-events: none;
+  background-image: radial-gradient(1.5px 1.5px at 12% 8%, #fff, transparent), radial-gradient(1px 1px at 30% 18%, #fff, transparent), radial-gradient(1.5px 1.5px at 55% 6%, #fff, transparent), radial-gradient(1px 1px at 72% 14%, #fff, transparent), radial-gradient(1.5px 1.5px at 88% 9%, #fff, transparent), radial-gradient(1px 1px at 44% 24%, #fffd, transparent), radial-gradient(1px 1px at 20% 30%, #fffb, transparent), radial-gradient(1px 1px at 80% 28%, #fffb, transparent); }
+body.night .map-thumb, body.night .zone-header .zone-art, body.night .arena-bg { filter: brightness(.55) saturate(.8) hue-rotate(15deg); }
+body.night .arena:not(.arena-custom) { background: linear-gradient(180deg, #141a4a 0%, #2c3577 52%, #2f5a3a 52%, #1f4128 100%); }
+
+/* ===== Pokédex detalhada ===== */
+button.dex-line { width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; }
+button.dex-line .chev { margin-left: auto; }
+.dex-detail-overlay { position: fixed; inset: 0; z-index: 60; background: #0008; display: flex; justify-content: center; align-items: flex-start; overflow-y: auto; padding: 16px; }
+.dex-detail { position: relative; width: 100%; max-width: 440px; padding: 16px; border-radius: 20px; background: #16204fee; }
+.dex-close { position: absolute; top: 8px; right: 8px; }
+.dex-hero { display: flex; gap: 12px; align-items: center; }
+.dex-hero h2 { margin: 2px 0 6px; }
+.dex-hero-sprite { display: flex; flex-direction: column; align-items: center; background: #ffffff14; border: 1px solid #ffffff22; border-radius: 16px; padding: 6px; color: inherit; cursor: pointer; }
+.dex-h { margin: 14px 0 6px; font-size: 15px; }
+.dex-stat { display: grid; grid-template-columns: 82px 34px 1fr; align-items: center; gap: 6px; font-size: 13px; margin: 3px 0; }
+.dex-stat-bar { height: 8px; border-radius: 6px; background: #ffffff22; overflow: hidden; }
+.dex-stat-bar i { display: block; height: 100%; background: linear-gradient(90deg, #3ee37f, #ffc53d); border-radius: 6px; }
+.dex-where { margin: 0; padding-left: 18px; font-size: 13px; }
+.dex-evo { display: flex; flex-direction: column; gap: 6px; }
+.dex-evo-stage { display: flex; flex-wrap: wrap; gap: 6px; }
+.dex-evo-mon { display: flex; flex-direction: column; align-items: center; min-width: 70px; padding: 4px 6px; border-radius: 12px; background: #ffffff12; border: 1px solid #ffffff22; color: inherit; font: inherit; cursor: pointer; }
+.dex-evo-mon.on { border-color: #ffc53d; background: #ffc53d22; }
+.dex-evo-how { font-size: 11px; color: var(--muted); }
+.dex-moves { display: flex; flex-direction: column; gap: 4px; }
+.dex-move { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 6px; font-size: 13px; }
+
+/* ===== Tutorial ===== */
+.tutorial-overlay { position: fixed; inset: 0; z-index: 80; background: #000a; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.tutorial { width: 100%; max-width: 400px; padding: 20px; border-radius: 22px; background: #16204ff2; text-align: center; }
+.tutorial-icon { display: flex; justify-content: center; margin-bottom: 4px; }
+.tutorial ul { text-align: left; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.tutorial-dots { display: flex; justify-content: center; gap: 6px; margin: 10px 0; }
+.tutorial-dots span { width: 8px; height: 8px; border-radius: 50%; background: #ffffff44; }
+.tutorial-dots span.on { background: #ffc53d; }
+.tutorial-actions { justify-content: space-between; }
+
+/* ===== Trocas ===== */
+.trade-msg { padding: 10px 12px; border-radius: 12px; font-size: 14px; }
+.trade-head { justify-content: space-between; margin-top: 14px; }
+.trade-head h3 { margin: 0; }
+.trade-card { padding: 10px; border-radius: 14px; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.trade-mon { display: flex; align-items: center; gap: 10px; background: #ffffff10; border-radius: 12px; padding: 4px 8px; }
+.trade-mon-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.trade-code { font-family: ui-monospace, monospace; font-size: 18px; font-weight: 900; letter-spacing: .12em; background: #ffc53d; color: #1b1b1b; padding: 4px 8px; border-radius: 8px; user-select: all; }
+.trade-done { display: flex; flex-direction: column; gap: 4px; }
+.trade-input { flex: 1; text-transform: uppercase; letter-spacing: .12em; }

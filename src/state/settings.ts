@@ -10,10 +10,11 @@ export type Settings = {
   textSpeed: 'manual' | 'lento' | 'normal' | 'rapido'
   battleAnims: boolean
   unlockAll: boolean // modo teste: libera todos os mapas, ginásios, ligas e regiões
+  timeMode: 'auto' | 'dia' | 'noite' // dia e noite: segue o relógio, ou fixo (modo teste)
 }
 
 const KEY = 'poke-rpg-settings-v1'
-const DEFAULTS: Settings = { music: true, musicVolume: 45, sfx: true, sfxVolume: 70, vibration: true, textSpeed: 'manual', battleAnims: true, unlockAll: false }
+const DEFAULTS: Settings = { music: true, musicVolume: 45, sfx: true, sfxVolume: 70, vibration: true, textSpeed: 'manual', battleAnims: true, unlockAll: false, timeMode: 'auto' }
 
 function read(): Settings {
   try {

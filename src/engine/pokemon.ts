@@ -1,4 +1,5 @@
 import { POKEDEX, type Species } from '../data/pokedex'
+import { abilityOf } from '../data/abilities'
 import type { Status } from '../data/moves'
 import type { PokeType } from '../data/types'
 
@@ -15,6 +16,8 @@ export type Mon = {
   status?: Status
   sleepTurns?: number
   boosts?: Partial<Record<'atk' | 'def' | 'spd', number>> // mudanças de atributo durante a batalha (-6 a +6)
+  held?: string // item que o Pokémon está segurando (chave de ITEMS)
+  megaFrom?: number // durante a batalha: espécie original antes de megaevoluir
 }
 
 // Multiplicador de um atributo mudado na batalha: +1 = 1,5x, +2 = 2x, -1 = 0,67x...
@@ -39,7 +42,10 @@ const IMMUNE: Record<Status, PokeType[]> = {
   congelado: ['gelo'],
 }
 
+// Habilidades que impedem um status
+const ABILITY_IMMUNE: Record<string, Status[]> = { insomnia: ['dormindo'], 'vital-spirit': ['dormindo'], limber: ['paralisado'], immunity: ['veneno'], 'water-veil': ['queimado'], 'magma-armor': ['congelado'] }
 export function canGetStatus(mon: Mon, st: Status): boolean {
+  if (ABILITY_IMMUNE[abilityOf(mon.speciesId)]?.includes(st)) return false
   return !mon.status && mon.hp > 0 && !POKEDEX[mon.speciesId].types.some((t) => IMMUNE[st].includes(t))
 }
 
@@ -85,7 +91,7 @@ export function movesUpTo(speciesId: number, level: number): string[] {
 }
 
 let counter = 0
-function newUid(): string {
+export function newUid(): string {
   counter += 1
   return `${Date.now().toString(36)}-${counter}-${Math.random().toString(36).slice(2, 7)}`
 }

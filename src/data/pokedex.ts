@@ -1,7 +1,10 @@
 import type { PokeType } from './types'
 import { MORE_SPECIES, OLD_EVOLUTIONS } from './allgens'
+import { MEGAS } from './megas'
+import { FORMS } from './forms'
+import { EXTRA_ABILITY } from './abilities'
 
-export type StoneId = 'pedrafogo' | 'pedraagua' | 'pedratrovao' | 'pedrafolha' | 'pedralua' | 'pedrasol'
+export type StoneId = 'pedrafogo' | 'pedraagua' | 'pedratrovao' | 'pedrafolha' | 'pedralua' | 'pedrasol' | 'pedragelo'
 
 export type Species = {
   id: number
@@ -17,6 +20,7 @@ export type Species = {
   stones?: [StoneId, number][]
   generation?: number // geração em que o Pokémon apareceu (1 = Kanto, 2 = Johto...)
   legendary?: 1 | 2 // 1 = lendário, 2 = mítico
+  baseOf?: number // formas regionais: número da espécie original na Pokédex
 }
 
 type Stats = [hp: number, atk: number, def: number, spd: number]
@@ -358,6 +362,33 @@ for (const s of LIST) {
 
 // Evoluções novas (gerações 4 a 9) de Pokémon antigos que ainda não evoluíam
 for (const [id, level, to] of OLD_EVOLUTIONS) if (!POKEDEX[id].evolution) patch(id, { evolution: { level, to } })
+// Megaevoluções: entram no POKEDEX (para a batalha e as imagens), mas não na lista da Pokédex
+export const MEGA_OF: Record<number, number[]> = {}
+for (const [id, base, name, types, st, xp] of MEGAS) {
+  const b = POKEDEX[base]
+  if (!b) continue
+  POKEDEX[id] = { ...sp(id, name, types, st, xp, 3, b.learnset), generation: b.generation, legendary: b.legendary }
+  ;(MEGA_OF[base] ??= []).push(id)
+}
+// Formas regionais (Alola, Galar, Hisui, Paldea): espécies próprias, com tipos e atributos diferentes
+export const FORM_SPECIES: Species[] = []
+export const FORM_REGION: Record<number, string> = {}
+for (const [id, base, name, types, st, xp, cr, region, ab, evo] of FORMS) {
+  const b = POKEDEX[base]
+  if (!b) continue
+  const s: Species = { ...sp(id, name, types, st, xp, cr, learn(types)), generation: b.generation, legendary: b.legendary, baseOf: base }
+  if (evo?.[0] === 'level') s.evolution = { level: evo[1], to: evo[2] }
+  if (evo?.[0] === 'stone') s.stones = [[evo[1] as StoneId, evo[2]]]
+  POKEDEX[id] = s
+  FORM_SPECIES.push(s)
+  FORM_REGION[id] = region
+  if (ab) EXTRA_ABILITY[id] = ab
+}
+patch(133, { stones: [...(POKEDEX[133].stones ?? []), ['pedragelo', 471]] }) // Eevee -> Glaceon
+// número mostrado na Pokédex (formas usam o número da espécie original)
+export function dexNumber(id: number): string {
+  return String(POKEDEX[id]?.baseOf ?? id).padStart(3, '0')
+}
 export const ALL_SPECIES = LIST
 export const STARTERS = [1, 4, 7]
 export const STARTERS_JOHTO = [152, 155, 158]

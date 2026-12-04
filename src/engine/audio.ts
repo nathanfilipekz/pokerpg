@@ -126,9 +126,19 @@ export function vibrate(ms: number | number[]) {
 
 // ---------------- Música (composições originais) ----------------
 // Cada passo é uma colcheia; '-' = pausa. Melodia em onda quadrada, baixo em triangular.
-type Song = { bpm: number; lead: string[]; bass: string[] }
+type Song = { bpm: number; lead: string[]; bass: string[]; wave?: OscillatorType }
 
-const SONGS: Record<'cidade' | 'batalha', Song> = {
+// Temas das regiões (composições originais, no clima de cada região)
+const SONGS: Record<string, Song> = {
+  johto: { bpm: 104, wave: 'square', lead: ['G4', '-', 'A4', 'B4', 'D5', '-', 'B4', 'A4', 'G4', '-', 'E4', '-', 'D4', '-', '-', '-', 'E4', '-', 'G4', 'A4', 'B4', '-', 'D5', 'E5', 'D5', '-', 'B4', 'A4', 'B4', '-', '-', '-', 'G5', '-', 'E5', 'D5', 'E5', '-', 'D5', 'B4', 'A4', '-', 'B4', 'D5', 'E5', '-', '-', '-', 'D5', '-', 'B4', 'A4', 'G4', '-', 'A4', 'B4', 'G4', '-', '-', '-', '-', '-', '-', '-'], bass: ['G2', '-', 'D3', '-', 'G2', '-', 'D3', '-', 'E2', '-', 'B2', '-', 'E2', '-', 'B2', '-', 'C3', '-', 'G3', '-', 'C3', '-', 'G3', '-', 'D3', '-', 'A3', '-', 'D3', '-', 'A3', '-', 'E3', '-', 'B3', '-', 'E3', '-', 'B3', '-', 'C3', '-', 'G3', '-', 'D3', '-', 'A3', '-', 'G2', '-', 'D3', '-', 'G2', '-', 'D3', '-', 'G2', '-', '-', '-'] },
+  hoenn: { bpm: 126, wave: 'square', lead: ['C5', 'D5', 'E5', '-', 'G5', '-', 'E5', '-', 'F5', 'E5', 'D5', '-', 'C5', '-', '-', '-', 'A4', 'C5', 'D5', '-', 'E5', '-', 'C5', '-', 'D5', '-', '-', '-', 'G4', '-', '-', '-', 'C5', 'D5', 'E5', '-', 'G5', '-', 'A5', '-', 'G5', 'E5', 'D5', '-', 'E5', '-', 'G5', '-', 'A5', 'G5', 'E5', '-', 'D5', '-', 'C5', '-', 'D5', 'E5', 'C5', '-', '-', '-', '-', '-'], bass: ['C3', '-', 'C3', 'G3', 'C3', '-', 'C3', 'G3', 'F2', '-', 'F2', 'C3', 'F2', '-', 'F2', 'C3', 'A2', '-', 'A2', 'E3', 'A2', '-', 'A2', 'E3', 'G2', '-', 'G2', 'D3', 'G2', '-', 'G2', 'D3'] },
+  sinnoh: { bpm: 96, wave: 'triangle', lead: ['E5', '-', '-', 'D5', 'C5', '-', 'B4', '-', 'A4', '-', '-', '-', 'E4', '-', '-', '-', 'F4', '-', 'A4', '-', 'C5', '-', 'B4', '-', 'A4', '-', 'G#4', '-', 'A4', '-', '-', '-', 'C5', '-', '-', 'B4', 'A4', '-', 'G4', '-', 'F4', '-', '-', '-', 'E4', '-', '-', '-', 'D4', '-', 'F4', '-', 'A4', '-', 'G#4', '-', 'B4', '-', '-', '-', 'A4', '-', '-', '-'], bass: ['A2', '-', 'E3', '-', 'A2', '-', 'E3', '-', 'F2', '-', 'C3', '-', 'F2', '-', 'C3', '-', 'D2', '-', 'A2', '-', 'D2', '-', 'A2', '-', 'E2', '-', 'B2', '-', 'E2', '-', 'G#2', '-'] },
+  unova: { bpm: 138, wave: 'sawtooth', lead: ['A4', '-', 'C5', 'E5', 'A5', '-', 'G5', 'E5', 'F5', '-', 'E5', 'D5', 'E5', '-', '-', '-', 'D5', '-', 'F5', 'A5', 'D6', '-', 'C6', 'A5', 'B5', '-', 'A5', 'G5', 'A5', '-', '-', '-', 'A4', 'C5', 'E5', '-', 'A5', '-', 'B5', 'C6', 'B5', 'A5', 'G5', '-', 'E5', '-', 'D5', '-', 'C5', 'D5', 'E5', '-', 'G5', '-', 'E5', '-', 'A4', '-', '-', '-', '-', '-', '-', '-'], bass: ['A2', 'A2', '-', 'A2', 'A2', '-', 'A2', '-', 'F2', 'F2', '-', 'F2', 'F2', '-', 'F2', '-', 'D2', 'D2', '-', 'D2', 'D2', '-', 'D2', '-', 'E2', 'E2', '-', 'E2', 'E2', '-', 'G#2', '-'] },
+  kalos: { bpm: 100, wave: 'triangle', lead: ['C5', '-', 'E5', '-', 'G5', '-', 'E5', '-', 'D5', '-', 'F5', '-', 'A5', '-', 'G5', '-', 'E5', '-', 'G5', '-', 'C6', '-', 'B5', '-', 'A5', '-', 'G5', '-', 'F5', '-', 'E5', '-', 'D5', '-', 'F5', '-', 'A5', '-', 'G5', '-', 'E5', '-', 'C5', '-', 'D5', '-', 'E5', '-', 'F5', '-', 'D5', '-', 'C5', '-', '-', '-', '-', '-', '-', '-'], bass: ['C3', '-', 'G3', '-', 'E3', '-', 'G3', '-', 'D3', '-', 'A3', '-', 'F3', '-', 'A3', '-', 'E3', '-', 'B3', '-', 'G3', '-', 'B3', '-', 'F2', '-', 'C3', '-', 'G2', '-', 'D3', '-'] },
+  alola: { bpm: 116, wave: 'square', lead: ['G4', '-', 'B4', 'D5', '-', 'B4', 'G4', '-', 'A4', '-', 'C5', 'E5', '-', 'C5', 'A4', '-', 'B4', '-', 'D5', 'G5', '-', 'E5', 'D5', '-', 'C5', '-', 'B4', 'A4', 'G4', '-', '-', '-', 'E5', '-', 'D5', 'B4', '-', 'G4', 'A4', '-', 'B4', '-', 'D5', '-', 'E5', '-', 'D5', '-', 'C5', '-', 'B4', 'A4', '-', 'F#4', 'G4', '-', 'A4', '-', 'G4', '-', '-', '-', '-', '-'], bass: ['G2', '-', '-', 'G3', '-', '-', 'G2', '-', 'A2', '-', '-', 'A3', '-', '-', 'A2', '-', 'B2', '-', '-', 'B3', '-', '-', 'B2', '-', 'C3', '-', '-', 'C3', 'D3', '-', 'D3', '-'] },
+  galar: { bpm: 132, wave: 'square', lead: ['D5', '-', 'D5', 'F#5', 'A5', '-', 'F#5', '-', 'G5', '-', 'E5', '-', 'C#5', '-', 'A4', '-', 'B4', '-', 'D5', '-', 'F#5', '-', 'E5', 'D5', 'C#5', '-', 'E5', '-', 'A4', '-', '-', '-', 'D5', '-', 'F#5', 'A5', 'D6', '-', 'C#6', 'B5', 'A5', '-', 'G5', 'F#5', 'E5', '-', 'G5', '-', 'F#5', '-', 'D5', 'E5', 'F#5', '-', 'E5', '-', 'C#5', '-', 'D5', '-', '-', '-', '-', '-', '-', '-'], bass: ['D2', 'D3', 'D2', 'D3', 'D2', 'D3', 'D2', 'D3', 'G2', 'G3', 'G2', 'G3', 'A2', 'A3', 'A2', 'A3', 'B2', 'B3', 'B2', 'B3', 'G2', 'G3', 'G2', 'G3', 'A2', 'A3', 'A2', 'A3', 'D2', 'D3', 'D2', 'D3'] },
+  paldea: { bpm: 120, wave: 'square', lead: ['E5', '-', 'B4', '-', 'E5', 'F#5', 'G#5', '-', 'F#5', '-', 'E5', '-', 'C#5', '-', 'B4', '-', 'A4', '-', 'C#5', '-', 'E5', '-', 'F#5', 'E5', 'D#5', '-', 'E5', '-', 'F#5', '-', '-', '-', 'G#5', '-', 'F#5', 'E5', 'C#5', '-', 'E5', '-', 'B4', '-', 'A4', '-', 'G#4', '-', 'A4', 'B4', 'C#5', '-', 'B4', '-', 'A4', 'G#4', 'F#4', '-', 'E4', '-', '-', '-', '-', '-', '-', '-'], bass: ['E2', '-', 'B2', '-', 'E3', '-', 'B2', '-', 'A2', '-', 'E3', '-', 'A3', '-', 'E3', '-', 'F#2', '-', 'C#3', '-', 'F#3', '-', 'C#3', '-', 'B2', '-', 'F#3', '-', 'B3', '-', 'F#3', '-'] },
+
   cidade: {
     bpm: 112,
     lead: [
@@ -161,7 +171,8 @@ const SONGS: Record<'cidade' | 'batalha', Song> = {
   },
 }
 
-let currentSong: keyof typeof SONGS | null = null
+let currentSong: string | null = null
+let calm = false // noite: mais lento e suave
 let timer: number | null = null
 let step = 0
 let nextTime = 0
@@ -170,20 +181,23 @@ function schedule() {
   const c = ctx
   if (!c || !musicGain || !currentSong) return
   const song = SONGS[currentSong]
-  const stepDur = 60 / song.bpm / 2
+  const stepDur = 60 / (song.bpm * (calm ? 0.82 : 1)) / 2
   while (nextTime < c.currentTime + 0.25) {
     const i = step % song.lead.length
     const l = song.lead[i]
     const b = song.bass[i % song.bass.length]
-    if (l !== '-') tone(NOTE[l], nextTime, stepDur * 0.9, 'square', 0.22, musicGain)
+    if (l !== '-') tone(NOTE[l], nextTime, stepDur * 0.9, calm ? 'triangle' : song.wave ?? 'square', calm ? 0.3 : 0.22, musicGain)
     if (b !== '-') tone(NOTE[b], nextTime, stepDur * 0.95, 'triangle', 0.4, musicGain)
     nextTime += stepDur
     step++
   }
 }
 
-export function playMusic(song: keyof typeof SONGS | null) {
-  if (song === currentSong) return
+// Toca a música (tema da região no mapa; à noite fica mais calma)
+export function playMusic(song: string | null, night = false) {
+  if (song && !SONGS[song]) song = 'cidade'
+  if (song === currentSong && night === calm) return
+  calm = night
   currentSong = song
   if (timer !== null) {
     window.clearInterval(timer)

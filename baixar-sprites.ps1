@@ -3,8 +3,8 @@
 $ErrorActionPreference = 'Continue'
 $base = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites'
 $root = Join-Path $PSScriptRoot 'sprites'
-$ids = 1..1025
-$itens = @('poke-ball','great-ball','ultra-ball','master-ball','potion','super-potion','hyper-potion','revive','max-potion','full-heal','max-revive','rare-candy','fire-stone','water-stone','thunder-stone','leaf-stone','moon-stone','sun-stone','exp-share')
+$ids = @(1..1025) + @(10091,10092,10100,10101,10102,10103,10104,10105,10106,10107,10108,10109,10110,10111,10112,10113,10114,10115,10161,10162,10163,10164,10165,10166,10167,10168,10169,10170,10171,10172,10173,10174,10175,10176,10177,10179,10180,10229,10230,10231,10232,10233,10234,10235,10236,10237,10238,10239,10240,10241,10242,10243,10244,10250,10253) # + formas regionais
+$itens = @('poke-ball','great-ball','ultra-ball','master-ball','potion','super-potion','hyper-potion','revive','max-potion','full-heal','max-revive','rare-candy','fire-stone','water-stone','thunder-stone','leaf-stone','moon-stone','sun-stone','exp-share','x-attack','x-defense','x-speed','leftovers','focus-sash','life-orb','quick-claw','lucky-egg','amulet-coin','lure','shiny-charm','ice-stone')
 
 $alvos = @()
 foreach ($id in $ids) {

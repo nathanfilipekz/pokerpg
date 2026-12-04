@@ -1,7 +1,8 @@
 import { MapArt } from './MapArt'
 import { IconMap } from './icons'
 import { useState } from 'react'
-import { ALL_MAPS, type MapZone, type RegionId } from '../data/world'
+import { ALL_MAPS, REGIONS, type MapZone, type RegionId } from '../data/world'
+import { DAYTIME_INFO, dayTime, encountersAt, useDayTime } from '../engine/daytime'
 import { NEW_LEGENDS } from '../data/regions'
 import { RegionStarterPick, RegionTabs } from './Regions'
 import { getSettings } from '../state/settings'
@@ -29,6 +30,12 @@ export const LEGENDS: Legend[] = [
   { id: 250, zone: 'prateado', level: 75, chance: 1 / 60, ready: (s) => isChampion(s, 'johto'), hint: 'Um arco-íris apareceu sobre a montanha... uma ave lendária voa por aqui.' },
   { id: 251, zone: 'ilex', level: 40, chance: 1 / 150, ready: (s) => isChampion(s, 'johto'), hint: 'As árvores do bosque balançam sem vento... algo veio de outro tempo.' },
 ]
+// Aves lendárias de Galar (formas regionais)
+for (const [id, type] of [[10169, 'psiquico'], [10170, 'lutador'], [10171, 'sombrio']] as const) {
+  const galar = REGIONS.find((r) => r.id === 'galar')!
+  const zone = (galar.maps.find((m) => m.types.includes(type)) ?? galar.maps[galar.maps.length - 1]).id
+  LEGENDS.push({ id, zone, level: 75, chance: 1 / 60, ready: (s) => isChampion(s, 'galar'), hint: 'Uma ave lendária de cores estranhas foi vista por aqui...' })
+}
 // Lendários e míticos de Hoenn a Paldea
 for (const l of NEW_LEGENDS) {
   const r = l.region as RegionId
@@ -39,16 +46,31 @@ export function legendFor(zone: MapZone, s: SaveData): Legend | undefined {
 }
 
 function rollEncounter(zone: MapZone, s: SaveData): Mon {
+  const shiny = SHINY_CHANCE * (s.shinyBoost ? 4 : 1)
   const legend = legendFor(zone, s)
   if (legend && Math.random() < legend.chance) {
     const mon = createMon(legend.id, legend.level)
-    if (Math.random() < SHINY_CHANCE) mon.shiny = true
+    if (Math.random() < shiny) mon.shiny = true
     return mon
   }
-  return rollCommon(zone)
+  // Dia e noite: a lista de Pokémon muda conforme a hora
+  const now = { ...zone, encounters: zoneEncounters(zone) }
+  // Isca da Pokédex: prefere espécies que ainda não foram capturadas
+  if (s.lure) {
+    const missing = now.encounters.filter(([id]) => !s.caught.includes(id))
+    if (missing.length) return rollCommon({ ...now, encounters: missing }, shiny)
+  }
+  return rollCommon(now, shiny)
 }
 
-function rollCommon(zone: MapZone): Mon {
+export function zoneRegion(zone: MapZone): RegionId {
+  return (REGIONS.find((r) => r.maps.some((m) => m.id === zone.id))?.id ?? 'kanto') as RegionId
+}
+export function zoneEncounters(zone: MapZone, t = dayTime()): [number, number][] {
+  return encountersAt(zone, zoneRegion(zone), t, (id) => POKEDEX[id]?.types ?? [])
+}
+
+function rollCommon(zone: MapZone, shiny = SHINY_CHANCE): Mon {
   const total = zone.encounters.reduce((s, [, w]) => s + w, 0)
   let r = Math.random() * total
   let id = zone.encounters[0][0]
@@ -61,7 +83,7 @@ function rollCommon(zone: MapZone): Mon {
   }
   const [lo, hi] = zone.levels
   const mon = createMon(id, lo + Math.floor(Math.random() * (hi - lo + 1)))
-  if (Math.random() < SHINY_CHANCE) mon.shiny = true
+  if (Math.random() < shiny) mon.shiny = true
   return mon
 }
 
@@ -70,6 +92,7 @@ export function MapsScreen({ zoneId, setZoneId, onFight }: { zoneId: string | nu
   const zone = ALL_MAPS.find((z) => z.id === zoneId)
   const region = currentRegion(save)
   const badges = regionBadges(save, region.id)
+  const t = useDayTime()
 
   if (zone) return <ZoneScreen zone={zone} onBack={() => setZoneId(null)} onFight={onFight} />
 
@@ -77,6 +100,7 @@ export function MapsScreen({ zoneId, setZoneId, onFight }: { zoneId: string | nu
     <div className="screen">
       <Ribbon icon={<IconMap size={30} />}>Mapas</Ribbon>
       <RegionTabs />
+      <p className={`daytime-banner ${t}`}>{DAYTIME_INFO[t].icon} <b>{DAYTIME_INFO[t].label}</b> · {DAYTIME_INFO[t].hint}</p>
       <RegionStarterPick />
       <div className="list">
         {region.maps.map((z) => {
@@ -103,10 +127,14 @@ export function MapsScreen({ zoneId, setZoneId, onFight }: { zoneId: string | nu
 }
 
 function ZoneScreen({ zone, onBack, onFight }: { zone: MapZone; onBack: () => void; onFight: (enemy: Mon) => void }) {
-  const { save } = useGame()
+  const { save, update } = useGame()
   const [found, setFound] = useState<Mon | null>(null)
   const [searching, setSearching] = useState(false)
   const canFight = save.team.some((m) => m.hp > 0)
+  const t = useDayTime()
+  const pool = zoneEncounters(zone, t)
+  const total = pool.reduce((a, [, w]) => a + w, 0)
+  const top = [...pool].sort((a, b) => b[1] - a[1])
 
   function explore() {
     setSearching(true)
@@ -114,6 +142,7 @@ function ZoneScreen({ zone, onBack, onFight }: { zone: MapZone; onBack: () => vo
     window.setTimeout(() => {
       setFound(rollEncounter(zone, save))
       setSearching(false)
+      if (save.lure || save.shinyBoost) update((s) => ({ ...s, lure: s.lure && s.lure > 1 ? s.lure - 1 : undefined, shinyBoost: s.shinyBoost && s.shinyBoost > 1 ? s.shinyBoost - 1 : undefined }))
     }, 600)
   }
 
@@ -127,7 +156,16 @@ function ZoneScreen({ zone, onBack, onFight }: { zone: MapZone; onBack: () => vo
       <div className="glass zone-info">
         <p>{zone.description}</p>
         <p className="muted small">Tipos que aparecem aqui:</p>
-        <div className="badges">{zone.types.map((t) => <TypeBadge key={t} type={t} />)}</div>
+        <div className="badges">{zone.types.map((ty) => <TypeBadge key={ty} type={ty} />)}</div>
+        <p className="muted small">{DAYTIME_INFO[t].icon} Aparecem agora ({DAYTIME_INFO[t].label.toLowerCase()}):</p>
+        <div className="zone-pool">
+          {top.map(([id, w]) => (
+            <span key={id} className={`pool-mon ${save.caught.includes(id) ? 'caught' : save.seen.includes(id) ? '' : 'unknown'}`} title={`${save.caught.includes(id) || save.seen.includes(id) ? POKEDEX[id].name : '???'} · ${Math.round((w / total) * 100)}%`}>
+              <MonSprite speciesId={id} size={34} />
+            </span>
+          ))}
+        </div>
+        {!!(save.lure || save.shinyBoost) && <p className="small">{save.lure ? `🎣 Isca ativa: ${save.lure} explorações. ` : ''}{save.shinyBoost ? `✨ Incenso ativo: ${save.shinyBoost} explorações.` : ''}</p>}
         {legendFor(zone, save) && <p className="legend-hint">✦ {legendFor(zone, save)!.hint}</p>}
       </div>
 
